@@ -150,6 +150,31 @@ h2{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu
 .pane-head h2{margin:0}
 .pill-cnt{font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--ac2);color:var(--ac)}
 
+/* Chips de capas activas */
+.activas-box{margin-bottom:10px;padding:7px 8px;border-radius:9px;background:var(--bg);border:1px solid var(--ln)}
+.activas-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;font-size:11px;color:var(--mut)}
+.activas-head span{font-weight:600;color:var(--tx)}
+.activas-chips{display:flex;flex-wrap:wrap;gap:5px;max-height:92px;overflow-y:auto}
+.chip-capa{
+  display:inline-flex;align-items:center;gap:4px;max-width:100%;
+  padding:2px 4px 2px 8px;border-radius:99px;
+  background:var(--pan);border:1px solid var(--ln);font-size:11.5px;color:var(--tx);
+  transition:border-color .12s,background .12s;
+}
+.chip-capa:hover{border-color:var(--ac);background:var(--ac2)}
+.chip-ver{
+  border:0;background:transparent;padding:2px 2px;font-size:11.5px;color:inherit;
+  max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;
+}
+.chip-ver:hover{background:transparent;border:0;color:var(--ac)}
+.chip-off{
+  width:18px;height:18px;padding:0;border:0;border-radius:99px;
+  background:transparent;color:var(--mut);font-size:12px;line-height:1;flex-shrink:0;
+}
+.chip-off:hover{background:rgba(185,28,28,.16);color:#ef4444;border:0}
+#capas .verb{padding:2px 6px;font-size:11px;border-radius:6px;background:var(--bg)}
+#capas .verb:hover{background:var(--ac2);border-color:var(--ac);color:var(--ac)}
+
 /* Capas + opacidad + leyenda */
 .base-row{display:flex;align-items:center;gap:8px;padding:7px 10px;margin-bottom:8px;border-radius:8px;background:var(--bg);border:1px solid var(--ln);font-size:13px;cursor:pointer}
 #filtro-capas{width:100%;margin:0 0 8px;padding:7px 10px;font:inherit;font-size:13px;border:1px solid var(--ln);border-radius:8px;background:var(--pan);color:var(--tx)}
@@ -198,7 +223,8 @@ h2{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu
 .ord-grip{color:var(--mut);font-size:13px;line-height:1;letter-spacing:-1px;padding:0 2px;cursor:grab}
 .ord-pos{min-width:20px;font-size:10.5px;font-weight:700;color:var(--mut);text-align:center;font-variant-numeric:tabular-nums}
 .ord-item input[type="checkbox"]{accent-color:var(--ac);cursor:pointer;margin:0}
-.ord-nom{flex:1;min-width:0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ord-nom{flex:1;min-width:0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.ord-nom:hover{color:var(--ac);text-decoration:underline}
 .ord-btns{display:flex;gap:2px;flex-shrink:0}
 .ord-btns button{width:24px;height:24px;padding:0;font-size:11px;border-radius:6px;background:var(--bg);border:1px solid var(--ln);color:var(--tx)}
 .ord-btns button:hover:not(:disabled){background:var(--ac2);border-color:var(--ac);color:var(--ac)}

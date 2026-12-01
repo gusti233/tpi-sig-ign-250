@@ -122,6 +122,7 @@
     ordenCapas.forEach((id, idx) => {
       if (capas[id]) capas[id].setZIndex(idx + 1);
     });
+    if (typeof renderCapasActivas === 'function') renderCapasActivas();
   }
   const sel = new ol.source.Vector();
   const selLayer = new ol.layer.Vector({
@@ -320,8 +321,59 @@
   }
 
   // ---- panel de capas agrupadas por tema + filtro + opacidad + leyenda ----
+  const CAPA_POR_ID = Object.fromEntries(CAPAS.map((c) => [c.id, c]));
   const contCapas = $('#capas');
+  const activasBarEl = $('#capas-activas-bar');
   const gruposDom = [];
+
+  async function verElementosVisibles(id) {
+    const c = CAPA_POR_ID[id];
+    if (!c) return;
+    const ext4326 = ol.proj.transformExtent(view.calculateExtent(map.getSize()), view.getProjection(), 'EPSG:4326');
+    const [x1, y1, x2, y2] = ext4326;
+    sel.clear();
+    msg(`Cargando elementos visibles de ${c.titulo}…`);
+    const u = `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:${c.id}&count=100&outputFormat=application/json` +
+      `&srsName=EPSG:4326&cql_filter=${encodeURIComponent(`BBOX(geom,${x1},${y1},${x2},${y2},'EPSG:4326')`)}`;
+    try {
+      const j = await (await fetch(u)).json();
+      const feats = (j.features && j.features.length)
+        ? new ol.format.GeoJSON().readFeatures(j, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() })
+        : [];
+      const grupos = feats.length ? [{ capa: c, features: feats, total: j.numberMatched }] : [];
+      mostrar(grupos, `vista actual (${c.titulo})`);
+    } catch (err) {
+      msg(`Error al consultar elementos de ${c.titulo}`);
+      console.error(err);
+    }
+  }
+
+  function renderCapasActivas() {
+    if (!activasBarEl) return;
+    const activas = [...ordenCapas].reverse().filter((id) => capas[id] && capas[id].getVisible());
+    activasBarEl.innerHTML = '';
+    if (!activas.length) {
+      activasBarEl.innerHTML = '<span class="hint">Ninguna capa activa.</span>';
+      return;
+    }
+    activas.forEach((id) => {
+      const c = CAPA_POR_ID[id];
+      const chip = document.createElement('span');
+      chip.className = 'chip-capa';
+      chip.dataset.id = id;
+      chip.innerHTML = `<button type="button" class="chip-ver" title="Ver elementos visibles de ${esc(c.titulo)} en el mapa">${esc(c.titulo)}</button><button type="button" class="chip-off" title="Ocultar ${esc(c.titulo)}" aria-label="Ocultar ${esc(c.titulo)}">×</button>`;
+      chip.querySelector('.chip-ver').addEventListener('click', () => verElementosVisibles(id));
+      chip.querySelector('.chip-off').addEventListener('click', () => {
+        capas[id].setVisible(false);
+        const chkTema = document.getElementById(`c-${id}`);
+        if (chkTema) chkTema.checked = false;
+        actualizarContadores();
+        if (typeof renderOrdenCapas === 'function') renderOrdenCapas();
+      });
+      activasBarEl.appendChild(chip);
+    });
+  }
+
   function actualizarContadores() {
     let totalActivas = 0;
     gruposDom.forEach(({ det, items }) => {
@@ -331,6 +383,7 @@
     });
     const resEl = $('#capas-resumen');
     if (resEl) resEl.textContent = `${totalActivas} activas`;
+    renderCapasActivas();
   }
   TEMAS.forEach((t) => {
     const lista = [...CAPAS].reverse().filter((c) => c.tema === t.id);
@@ -348,6 +401,7 @@
       li.dataset.busq = norm(`${c.titulo} ${c.id} ${t.titulo}`);
       li.innerHTML = `<div class="fila"><input type="checkbox" id="c-${c.id}" ${c.on ? 'checked' : ''}>
         <label for="c-${c.id}">${esc(c.titulo)}</label>
+        <button type="button" class="verb" title="Ver elementos visibles en el mapa">Ver</button>
         <button type="button" class="opb" title="Ajustar opacidad de la capa">100%</button>
         <button type="button" class="leyb" title="Mostrar la leyenda">Leyenda</button></div>
         <div class="op-box"><input type="range" min="10" max="100" step="5" value="100" aria-label="Opacidad de ${esc(c.titulo)}"><span>100%</span></div>
@@ -357,6 +411,7 @@
         capas[c.id].setVisible(e.target.checked);
         actualizarContadores();
       });
+      li.querySelector('.verb').addEventListener('click', () => verElementosVisibles(c.id));
       const opBtn = li.querySelector('.opb');
       const opBox = li.querySelector('.op-box');
       const opRange = opBox.querySelector('input');
@@ -419,7 +474,6 @@
   });
 
   // ---- interfaz de superposición / orden de capas (zIndex + drag & drop) ----
-  const CAPA_POR_ID = Object.fromEntries(CAPAS.map((c) => [c.id, c]));
   const listaOrdenEl = $('#lista-orden');
   const chkSoloVis = $('#orden-solo-vis');
   const btnTodasVis = $('#btn-todas-vis');
@@ -531,6 +585,7 @@
         actualizarContadores();
         renderOrdenCapas();
       });
+      li.querySelector('.ord-nom').addEventListener('click', () => verElementosVisibles(id));
       li.querySelectorAll('.ord-btns button').forEach((b) => {
         b.addEventListener('click', () => moverCapa(id, b.dataset.act));
       });
@@ -1277,5 +1332,5 @@
   }
 
   activar('nav');
-  window.__tpi = { map, view, capas, CAPAS, TEMAS, setBaseMap, setTheme, setTab, togglePanel, moverCapa, aplicarOrdenCapas, getOrdenCapas: () => [...ordenCapas] };
+  window.__tpi = { map, view, capas, CAPAS, TEMAS, setBaseMap, setTheme, setTab, togglePanel, moverCapa, aplicarOrdenCapas, getOrdenCapas: () => [...ordenCapas], verElementosVisibles };
 })();
