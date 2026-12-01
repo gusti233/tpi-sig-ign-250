@@ -157,6 +157,10 @@
         <svg class="ic ic-luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
       </button>
 
+      <button type="button" id="btn-config" class="icon-btn" title="Configuración de interfaz, herramientas y rendimiento" aria-label="Configuración">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z"/></svg>
+      </button>
+
       <button type="button" id="btn-fullscreen" class="icon-btn" title="Pantalla completa" aria-label="Pantalla completa">
         <svg class="ic ic-fs-enter" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
         <svg class="ic ic-fs-exit oculto" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
@@ -537,6 +541,88 @@
         <button type="button" id="tbl-prev" disabled>◀ Anterior</button>
         <button type="button" id="tbl-next" disabled>Siguiente ▶</button>
       </div>
+    </div>
+  </div>
+</dialog>
+
+<!-- Diálogo moderno de Configuración de interfaz, herramientas y rendimiento -->
+<dialog id="dlg-config">
+  <div class="cfg-modal">
+    <div class="tbl-head">
+      <div>
+        <h3>Configuración del Visor</h3>
+        <small>Apariencia, animaciones, herramientas y rendimiento</small>
+      </div>
+      <button type="button" id="cfg-cerrar" title="Cerrar configuración" aria-label="Cerrar">×</button>
+    </div>
+    <div class="cfg-body">
+      <div class="cfg-card">
+        <h4>Apariencia y menús</h4>
+        <div class="cfg-row">
+          <label for="cfg-tema">Tema visual</label>
+          <select id="cfg-tema">
+            <option value="auto">Automático (sistema)</option>
+            <option value="light">Claro</option>
+            <option value="dark">Oscuro</option>
+          </select>
+        </div>
+        <div class="cfg-row">
+          <label for="cfg-anim">Animaciones de menús</label>
+          <select id="cfg-anim">
+            <option value="fluidas">Fluidas (recomendado)</option>
+            <option value="reducidas">Reducidas (sin transiciones)</option>
+          </select>
+        </div>
+        <label class="cfg-sw"><input type="checkbox" id="cfg-barra-ia" checked> Mostrar barra rápida “Pregunta al mapa…”</label>
+        <label class="cfg-sw"><input type="checkbox" id="cfg-leyendas" checked> Mostrar panel de leyendas activas</label>
+      </div>
+
+      <div class="cfg-card">
+        <h4>Mapa y rendimiento</h4>
+        <div class="cfg-row">
+          <label for="cfg-coord-fmt">Formato de coordenadas</label>
+          <select id="cfg-coord-fmt">
+            <option value="dec">Decimales (-27.45140)</option>
+            <option value="gms">Grados, min y seg (27°27'05"S)</option>
+          </select>
+        </div>
+        <div class="cfg-row">
+          <label for="cfg-base-op">Opacidad inicial del mapa base (<strong id="cfg-base-op-val">60%</strong>)</label>
+          <input type="range" id="cfg-base-op" min="0" max="100" step="5" value="60">
+        </div>
+        <div class="cfg-row">
+          <span class="cfg-meta" id="cfg-cache-info">Caché WFS en memoria: 0 consultas</span>
+          <button type="button" id="cfg-limpiar-cache">Limpiar caché</button>
+        </div>
+      </div>
+
+      <div class="cfg-card">
+        <h4>Herramientas de análisis por defecto</h4>
+        <div class="cfg-row">
+          <label for="cfg-radio-def">Radio cercanía / dashboard (km)</label>
+          <input type="number" id="cfg-radio-def" min="1" max="50" step="1" value="10">
+        </div>
+        <div class="cfg-row">
+          <label for="cfg-infra-def">Modo cobertura infraestructura</label>
+          <select id="cfg-infra-def">
+            <option value="auto">En auto (5/15/30 min)</option>
+            <option value="pie">A pie (5/15/30 min)</option>
+            <option value="radio">Radio amplio (5/15/35 km)</option>
+          </select>
+        </div>
+        <div class="cfg-row">
+          <label for="cfg-rec-vel">Velocidad inicial Recorrido RN 11</label>
+          <select id="cfg-rec-vel">
+            <option value="12">1x (pausado)</option>
+            <option value="25">2x (normal)</option>
+            <option value="60">5x (rápido)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="tbl-foot">
+      <button type="button" id="cfg-reset">Restablecer valores</button>
+      <button type="button" id="cfg-ok" class="on">Aplicar y cerrar</button>
     </div>
   </div>
 </dialog>

@@ -11,6 +11,35 @@
   const $ = (s) => document.querySelector(s);
 
   // =========================================================================
+  // 0. MOTOR DE RENDIMIENTO: CACHÉ LRU WFS + ABORT CONTROLLERS
+  // =========================================================================
+  const wfsCache = new Map();
+  const WFS_CACHE_MAX = 40;
+  function actualizarInfoCache() {
+    const el = $('#cfg-cache-info');
+    if (el) el.textContent = `Caché WFS en memoria: ${wfsCache.size} consulta${wfsCache.size === 1 ? '' : 's'}`;
+  }
+  async function fetchJsonCached(url, signal) {
+    if (wfsCache.has(url)) {
+      const val = wfsCache.get(url);
+      wfsCache.delete(url);
+      wfsCache.set(url, val);
+      return val;
+    }
+    const r = await fetch(url, signal ? { signal } : undefined);
+    const j = await r.json();
+    if (r.ok) {
+      if (wfsCache.size >= WFS_CACHE_MAX) {
+        const firstKey = wfsCache.keys().next().value;
+        wfsCache.delete(firstKey);
+      }
+      wfsCache.set(url, j);
+      actualizarInfoCache();
+    }
+    return j;
+  }
+
+  // =========================================================================
   // 1. MENÚS COLAPSABLES Y MODO MAPA LIMPIO
   // =========================================================================
   const topbar = $('#topbar');
@@ -234,7 +263,7 @@
     const vp = `gid:${gid};radio_km:${rKm}`;
     const u = `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:estadisticas_localidad&outputFormat=application/json&srsName=EPSG:4326&viewparams=${encodeURIComponent(vp)}`;
     try {
-      const j = await (await fetch(u)).json();
+      const j = await fetchJsonCached(u);
       const feats = new ol.format.GeoJSON().readFeatures(j, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() });
       if (!feats.length) {
         if (dashEl) dashEl.innerHTML = '<p class="hint">No se encontraron estadísticas para esta localidad.</p>';
@@ -322,7 +351,7 @@
     const vp = `lon:${lon.toFixed(6)};lat:${lat.toFixed(6)};r1:${r1};r2:${r2};r3:${r3}`;
     const u = `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:impacto_infraestructura&outputFormat=application/json&srsName=EPSG:4326&viewparams=${encodeURIComponent(vp)}`;
     try {
-      const j = await (await fetch(u)).json();
+      const j = await fetchJsonCached(u);
       const feats = new ol.format.GeoJSON().readFeatures(j, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() });
       infraSrc.clear();
       feats.forEach((f) => infraSrc.addFeature(f));
@@ -396,15 +425,18 @@
     return null;
   }
 
+  let bufAbort = null;
   async function ejecutarBufferCruzado() {
     if (!bufWkt) return;
+    if (bufAbort) bufAbort.abort();
+    bufAbort = new AbortController();
     const radioM = Number(bufRadioInp ? bufRadioInp.value : 3000) || 3000;
     const wktEsc = bufWkt.replace(/,/g, '\\,');
     const vp = `wkt:${wktEsc};radio_m:${radioM}`;
     const u = `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:influencia_cruzada&outputFormat=application/json&srsName=EPSG:4326&viewparams=${encodeURIComponent(vp)}`;
     msg(`Cruzando capas dentro de ${formatear(radioM)}…`);
     try {
-      const j = await (await fetch(u)).json();
+      const j = await fetchJsonCached(u, bufAbort.signal);
       const feats = new ol.format.GeoJSON().readFeatures(j, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() });
       sel.clear();
       const porCat = {};
@@ -446,6 +478,7 @@
       actualizarBadgeResultados(totalEl);
       msg(`Buffer ${formatear(radioM)}: ${totalEl} elemento(s) cruzados`);
     } catch (err) {
+      if (err && err.name === 'AbortError') return;
       msg('Error en el cruce por buffer');
       console.error(err);
     }
@@ -1066,9 +1099,12 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     });
   }
 
+  let tblAbort = null;
   async function cargarPaginaTabla(id, start) {
     const c = CAPA_POR_ID[id];
     if (!c) return;
+    if (tblAbort) tblAbort.abort();
+    tblAbort = new AbortController();
     tblEstado.id = id;
     tblEstado.start = Math.max(0, start);
     const soloBbox = !!(tblSoloBbox && tblSoloBbox.checked);
@@ -1076,7 +1112,7 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     if ($('#tbl-meta')) $('#tbl-meta').textContent = `PostGIS ${esquemaDeCapa(id)}.${id} · cargando…`;
     if (tblWrap) tblWrap.innerHTML = '<p class="hint" style="padding:14px">Consultando tabla SQL vía WFS…</p>';
     try {
-      const j = await (await fetch(urlWfsTabla(id, tblEstado.start, TABLA_PAGE, soloBbox))).json();
+      const j = await fetchJsonCached(urlWfsTabla(id, tblEstado.start, TABLA_PAGE, soloBbox), tblAbort.signal);
       const feats = new ol.format.GeoJSON().readFeatures(j, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() });
       tblEstado.feats = feats;
       tblEstado.total = Number(j.numberMatched ?? feats.length);
@@ -1090,6 +1126,7 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
       if ($('#tbl-next')) $('#tbl-next').disabled = hasta >= tblEstado.total;
       renderTablaSql();
     } catch (err) {
+      if (err && err.name === 'AbortError') return;
       if (tblWrap) tblWrap.innerHTML = '<p class="hint" style="padding:14px">Error al cargar la tabla SQL.</p>';
       console.error(err);
     }
@@ -1146,11 +1183,18 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
   const legSlot = $('#legend-panel-slot');
   const appRoot = $('#app');
 
-  function renderLeyendasActivas() {
+  let legFirma = '';
+  let legResTimer = null;
+  function renderLeyendasActivas(forzar = false) {
     if (!legBody) return;
     const orden = T.getOrdenCapas ? T.getOrdenCapas() : CAPAS.map((c) => c.id);
     const activas = [...orden].reverse().filter((id) => capas[id] && capas[id].getVisible());
     if (legTitulo) legTitulo.textContent = `Leyendas activas (${activas.length})`;
+    if (!forzar && legendDock && (legendDock.classList.contains('oculto') || legendDock.classList.contains('minimizado'))) return;
+    const zoomBucket = Math.round((view.getZoom() || 7) * 2);
+    const firma = `${zoomBucket}|${activas.join(',')}`;
+    if (!forzar && firma === legFirma) return;
+    legFirma = firma;
     if (!activas.length) {
       legBody.innerHTML = '<p class="hint" style="margin:0">No hay capas activas.</p>';
       return;
@@ -1166,6 +1210,7 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
       const min = legendDock.classList.toggle('minimizado');
       btnLegMin.textContent = min ? '+' : '−';
       btnLegMin.setAttribute('aria-expanded', String(!min));
+      if (!min) renderLeyendasActivas(false);
     });
   }
   if (btnLegDock && legendDock && legSlot && appRoot) {
@@ -1189,14 +1234,14 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     btnToggleLegend.addEventListener('click', () => {
       const oculto = legendDock.classList.toggle('oculto');
       btnToggleLegend.classList.toggle('on', !oculto);
+      if (!oculto) renderLeyendasActivas(false);
     });
   }
   view.on('change:resolution', () => {
-    if (legendDock && !legendDock.classList.contains('oculto') && !legendDock.classList.contains('minimizado')) {
-      renderLeyendasActivas();
-    }
+    clearTimeout(legResTimer);
+    legResTimer = setTimeout(() => renderLeyendasActivas(false), 280);
   });
-  renderLeyendasActivas();
+  renderLeyendasActivas(true);
 
   // =========================================================================
   // 10. VISOR VISUAL DE ELEMENTOS SELECCIONADOS + POPUP EN EL MAPA
@@ -1502,6 +1547,108 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     window.addEventListener('pointerup', () => { arrastrando = false; });
   }
 
+  // =========================================================================
+  // 12. PANEL MODERNO DE CONFIGURACIÓN (APARIENCIA, HERRAMIENTAS, RENDIMIENTO)
+  // =========================================================================
+  const PREFS_KEY = 'tpi-prefs-v3';
+  const PREFS_DEF = {
+    tema: 'auto',
+    anim: 'fluidas',
+    barraIa: true,
+    leyendas: true,
+    coordFmt: 'dec',
+    baseOp: 60,
+    radioDef: 10,
+    infraDef: 'auto',
+    recVel: '25',
+  };
+  const dlgConfig = $('#dlg-config');
+
+  function leerPrefs() {
+    try {
+      return Object.assign({}, PREFS_DEF, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'));
+    } catch (e) {
+      return Object.assign({}, PREFS_DEF);
+    }
+  }
+  function guardarPrefs(p) {
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) { /* ignorar */ }
+  }
+  function aplicarPrefs(p, guardar = false) {
+    if (p.tema === 'light' || p.tema === 'dark') T.setTheme(p.tema);
+    else if (guardar) T.setTheme(null);
+    document.body.classList.toggle('reducir-anim', p.anim === 'reducidas');
+    const iaBar = $('#ia-quick-bar');
+    if (iaBar) iaBar.classList.toggle('oculto', !p.barraIa);
+    if (legendDock) legendDock.classList.toggle('oculto', !p.leyendas);
+    if (btnToggleLegend) btnToggleLegend.classList.toggle('on', !!p.leyendas);
+    if (p.leyendas) renderLeyendasActivas(false);
+    if (T.setCoordFmt) T.setCoordFmt(p.coordFmt);
+    const op = Math.max(0, Math.min(100, Number(p.baseOp ?? 60)));
+    base.setOpacity(op / 100);
+    if ($('#base-opacity')) $('#base-opacity').value = String(op);
+    if ($('#base-op-val')) $('#base-op-val').textContent = `${op}%`;
+    if ($('#radio-cerc')) $('#radio-cerc').value = String(p.radioDef || 10);
+    if ($('#infra-modo')) $('#infra-modo').value = p.infraDef || 'auto';
+    if ($('#rec-vel')) $('#rec-vel').value = String(p.recVel || '25');
+    if (guardar) guardarPrefs(p);
+  }
+  function poblarModalPrefs(p) {
+    if ($('#cfg-tema')) $('#cfg-tema').value = p.tema;
+    if ($('#cfg-anim')) $('#cfg-anim').value = p.anim;
+    if ($('#cfg-barra-ia')) $('#cfg-barra-ia').checked = !!p.barraIa;
+    if ($('#cfg-leyendas')) $('#cfg-leyendas').checked = !!p.leyendas;
+    if ($('#cfg-coord-fmt')) $('#cfg-coord-fmt').value = p.coordFmt;
+    if ($('#cfg-base-op')) $('#cfg-base-op').value = String(p.baseOp);
+    if ($('#cfg-base-op-val')) $('#cfg-base-op-val').textContent = `${p.baseOp}%`;
+    if ($('#cfg-radio-def')) $('#cfg-radio-def').value = String(p.radioDef);
+    if ($('#cfg-infra-def')) $('#cfg-infra-def').value = p.infraDef;
+    if ($('#cfg-rec-vel')) $('#cfg-rec-vel').value = String(p.recVel);
+    actualizarInfoCache();
+  }
+  function leerPrefsDeModal() {
+    return {
+      tema: $('#cfg-tema')?.value || 'auto',
+      anim: $('#cfg-anim')?.value || 'fluidas',
+      barraIa: !!$('#cfg-barra-ia')?.checked,
+      leyendas: !!$('#cfg-leyendas')?.checked,
+      coordFmt: $('#cfg-coord-fmt')?.value || 'dec',
+      baseOp: Number($('#cfg-base-op')?.value ?? 60),
+      radioDef: Math.max(1, Math.min(50, Number($('#cfg-radio-def')?.value || 10))),
+      infraDef: $('#cfg-infra-def')?.value || 'auto',
+      recVel: $('#cfg-rec-vel')?.value || '25',
+    };
+  }
+
+  aplicarPrefs(leerPrefs(), false);
+
+  $('#btn-config')?.addEventListener('click', () => {
+    const p = leerPrefs();
+    p.leyendas = legendDock ? !legendDock.classList.contains('oculto') : p.leyendas;
+    poblarModalPrefs(p);
+    dlgConfig?.showModal();
+  });
+  $('#cfg-cerrar')?.addEventListener('click', () => dlgConfig?.close());
+  $('#cfg-base-op')?.addEventListener('input', () => {
+    if ($('#cfg-base-op-val')) $('#cfg-base-op-val').textContent = `${$('#cfg-base-op').value}%`;
+  });
+  $('#cfg-limpiar-cache')?.addEventListener('click', () => {
+    const cant = wfsCache.size;
+    wfsCache.clear();
+    actualizarInfoCache();
+    msg(`Caché WFS limpiada (${cant} entrada(s) liberada(s))`);
+  });
+  $('#cfg-reset')?.addEventListener('click', () => {
+    poblarModalPrefs(PREFS_DEF);
+    aplicarPrefs(PREFS_DEF, true);
+    msg('Configuración restablecida');
+  });
+  $('#cfg-ok')?.addEventListener('click', () => {
+    aplicarPrefs(leerPrefsDeModal(), true);
+    dlgConfig?.close();
+    msg('Configuración aplicada');
+  });
+
   // Exponer funciones v3 en window.__tpi
   Object.assign(T, {
     setMapaLimpio,
@@ -1516,6 +1663,7 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     enfocarTodosSeleccionados,
     toggleSwipe,
     setPosicionSwipe,
-    onCapasChange: renderLeyendasActivas,
+    limpiarCacheWfs: () => { wfsCache.clear(); actualizarInfoCache(); },
+    onCapasChange: () => renderLeyendasActivas(false),
   });
 })();

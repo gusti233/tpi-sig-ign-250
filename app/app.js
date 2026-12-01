@@ -118,7 +118,7 @@
     capas[c.id] = new ol.layer.Image({
       visible: c.on,
       zIndex: idx + 1,
-      source: new ol.source.ImageWMS({ url: WMS, params: { LAYERS: `${WS}:${c.id}`, TILED: false, FORMAT: 'image/png', TRANSPARENT: true }, ratio: 1.2, serverType: 'geoserver', crossOrigin: 'anonymous' }),
+      source: new ol.source.ImageWMS({ url: WMS, params: { LAYERS: `${WS}:${c.id}`, TILED: false, FORMAT: 'image/png', TRANSPARENT: true }, ratio: 1, serverType: 'geoserver', crossOrigin: 'anonymous' }),
     });
   });
   function aplicarOrdenCapas() {
@@ -167,6 +167,8 @@
     target: 'mapa',
     layers: [base, ...CAPAS.map((c) => capas[c.id]), selLayer, medLayer, editLayer, recLayer],
     view,
+    loadTilesWhileAnimating: false,
+    loadTilesWhileInteracting: false,
     controls: ol.control.defaults.defaults({ zoom: false }).extend([new ol.control.ScaleLine({ units: 'metric', bar: true, steps: 4, text: false, minWidth: 100 })]),
   });
 
@@ -492,18 +494,22 @@
 
   const filtroCapas = $('#filtro-capas');
   if (filtroCapas) {
+    let filtroTimer = null;
     filtroCapas.addEventListener('input', () => {
-      const q = norm(filtroCapas.value.trim());
-      gruposDom.forEach(({ det, items }) => {
-        let visibles = 0;
-        items.forEach(({ li }) => {
-          const ok = !q || li.dataset.busq.includes(q);
-          li.classList.toggle('oculto', !ok);
-          if (ok) visibles++;
+      clearTimeout(filtroTimer);
+      filtroTimer = setTimeout(() => {
+        const q = norm(filtroCapas.value.trim());
+        gruposDom.forEach(({ det, items }) => {
+          let visibles = 0;
+          items.forEach(({ li }) => {
+            const ok = !q || li.dataset.busq.includes(q);
+            li.classList.toggle('oculto', !ok);
+            if (ok) visibles++;
+          });
+          det.classList.toggle('oculto', visibles === 0);
+          det.open = q ? visibles > 0 : det.dataset.defOpen === '1';
         });
-        det.classList.toggle('oculto', visibles === 0);
-        det.open = q ? visibles > 0 : det.dataset.defOpen === '1';
-      });
+      }, 110);
     });
   }
 
@@ -513,11 +519,17 @@
     return `${WMS}?service=WMS&version=1.1.0&request=GetLegendGraphic&format=image/png&width=18&height=18&layer=${WS}:${id}` +
       `&legend_options=fontAntiAliasing:true;forceLabels:on&scale=${escala}`;
   }
-  function refrescarLeyenda(id, cont) { cont.innerHTML = `<img alt="Leyenda de ${esc(id)}" src="${urlLeyenda(id)}">`; }
-  view.on('change:resolution', () => document.querySelectorAll('#capas .ley.open').forEach((el) => {
-    const li = el.closest('li');
-    if (li && li.dataset.id) refrescarLeyenda(li.dataset.id, el);
-  }));
+  function refrescarLeyenda(id, cont) { cont.innerHTML = `<img alt="Leyenda de ${esc(id)}" src="${urlLeyenda(id)}" loading="lazy">`; }
+  let leyResTimer = null;
+  view.on('change:resolution', () => {
+    clearTimeout(leyResTimer);
+    leyResTimer = setTimeout(() => {
+      document.querySelectorAll('#capas .ley.open').forEach((el) => {
+        const li = el.closest('li');
+        if (li && li.dataset.id) refrescarLeyenda(li.dataset.id, el);
+      });
+    }, 260);
+  });
   $('#chk-base').addEventListener('change', (e) => {
     if (e.target.checked) setBaseMap(baseActual || 'osm');
     else setBaseMap('none');
@@ -685,16 +697,41 @@
   }
   renderOrdenCapas();
 
-  // ---- escala y coordenadas ----
+  // ---- escala y coordenadas (con rAF throttle + soporte GMS) ----
+  let coordFmt = 'dec';
+  function aGms(val, pos, neg) {
+    const hem = val >= 0 ? pos : neg;
+    const abs = Math.abs(val);
+    const d = Math.floor(abs);
+    const mFull = (abs - d) * 60;
+    const m = Math.floor(mFull);
+    const s = ((mFull - m) * 60).toFixed(1).padStart(4, '0');
+    return `${d}°${String(m).padStart(2, '0')}'${s}"${hem}`;
+  }
+  let escalaRaf = 0;
   function actualizarEscala() {
-    const lat = ol.proj.toLonLat(view.getCenter())[1];
-    const e = view.getResolution() * 96 / 0.0254 * Math.cos(lat * Math.PI / 180);
-    $('#escala').textContent = 'Escala 1:' + Math.round(e).toLocaleString('es-AR');
+    if (escalaRaf) return;
+    escalaRaf = requestAnimationFrame(() => {
+      escalaRaf = 0;
+      const lat = ol.proj.toLonLat(view.getCenter())[1];
+      const e = view.getResolution() * 96 / 0.0254 * Math.cos(lat * Math.PI / 180);
+      $('#escala').textContent = 'Escala 1:' + Math.round(e).toLocaleString('es-AR');
+    });
   }
   view.on('change:resolution', actualizarEscala); view.on('change:center', actualizarEscala); actualizarEscala();
+  let ptrRaf = 0;
+  let ultCoord = null;
   map.on('pointermove', (ev) => {
-    const [x, y] = ol.proj.toLonLat(ev.coordinate);
-    $('#coord').textContent = `Lat ${y.toFixed(5)}  Lon ${x.toFixed(5)}`;
+    ultCoord = ev.coordinate;
+    if (ptrRaf) return;
+    ptrRaf = requestAnimationFrame(() => {
+      ptrRaf = 0;
+      if (!ultCoord) return;
+      const [x, y] = ol.proj.toLonLat(ultCoord);
+      $('#coord').textContent = coordFmt === 'gms'
+        ? `${aGms(y, 'N', 'S')}  ${aGms(x, 'E', 'O')}`
+        : `Lat ${y.toFixed(5)}  Lon ${x.toFixed(5)}`;
+    });
   });
 
   // ---- herramientas ----
@@ -1396,6 +1433,7 @@
     GS, WMS, OWS, WS,
     msg, esc, norm, formatear, urlLeyenda,
     setBaseMap, setTheme, setTab, setSubAnalisis, togglePanel,
+    setCoordFmt: (f) => { coordFmt = f === 'gms' ? 'gms' : 'dec'; },
     moverCapa, aplicarOrdenCapas, getOrdenCapas: () => [...ordenCapas],
     verElementosVisibles, mostrar, activar, buscarLocalidad, simularObra,
     actualizarContadores, renderOrdenCapas, actualizarBadgeResultados,
