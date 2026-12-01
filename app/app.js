@@ -108,17 +108,25 @@
     },
   };
   let baseActual = 'osm';
-  const base = new ol.layer.Tile({ source: BASEMAPS.osm.crear(), opacity: 0.6 });
+  const base = new ol.layer.Tile({ source: BASEMAPS.osm.crear(), opacity: 0.6, zIndex: 0 });
   const capas = {};
-  CAPAS.forEach((c) => {
+  let ordenCapas = CAPAS.map((c) => c.id); // índice 0 = abajo (fondo), último = arriba (encima)
+  CAPAS.forEach((c, idx) => {
     capas[c.id] = new ol.layer.Image({
       visible: c.on,
+      zIndex: idx + 1,
       source: new ol.source.ImageWMS({ url: WMS, params: { LAYERS: `${WS}:${c.id}`, TILED: false, FORMAT: 'image/png', TRANSPARENT: true }, ratio: 1.2, serverType: 'geoserver' }),
     });
   });
+  function aplicarOrdenCapas() {
+    ordenCapas.forEach((id, idx) => {
+      if (capas[id]) capas[id].setZIndex(idx + 1);
+    });
+  }
   const sel = new ol.source.Vector();
   const selLayer = new ol.layer.Vector({
     source: sel,
+    zIndex: 1000,
     style: new ol.style.Style({
       stroke: new ol.style.Stroke({ color: '#ffd400', width: 4 }),
       fill: new ol.style.Fill({ color: 'rgba(255,212,0,.25)' }),
@@ -128,11 +136,13 @@
   const med = new ol.source.Vector();
   const medLayer = new ol.layer.Vector({
     source: med,
+    zIndex: 1001,
     style: new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#c2185b', width: 3, lineDash: [8, 6] }), image: new ol.style.Circle({ radius: 4, fill: new ol.style.Fill({ color: '#c2185b' }) }) }),
   });
   const editSrc = new ol.source.Vector();
   const editLayer = new ol.layer.Vector({
     source: editSrc,
+    zIndex: 1002,
     style: new ol.style.Style({
       stroke: new ol.style.Stroke({ color: '#0ea5e9', width: 3, lineDash: [6, 4] }),
       fill: new ol.style.Fill({ color: 'rgba(14,165,233,.2)' }),
@@ -142,6 +152,7 @@
   const recSrc = new ol.source.Vector();
   const recLayer = new ol.layer.Vector({
     source: recSrc,
+    zIndex: 1003,
     style: new ol.style.Style({
       image: new ol.style.Circle({ radius: 9, fill: new ol.style.Fill({ color: '#dc2626' }), stroke: new ol.style.Stroke({ color: '#ffffff', width: 3 }) }),
     }),
@@ -407,6 +418,175 @@
     else setBaseMap('none');
   });
 
+  // ---- interfaz de superposición / orden de capas (zIndex + drag & drop) ----
+  const CAPA_POR_ID = Object.fromEntries(CAPAS.map((c) => [c.id, c]));
+  const listaOrdenEl = $('#lista-orden');
+  const chkSoloVis = $('#orden-solo-vis');
+  const btnTodasVis = $('#btn-todas-vis');
+  const btnResetOrden = $('#btn-reset-orden');
+
+  function setSubCapas(sub) {
+    document.querySelectorAll('[data-capas-sub]').forEach((b) => b.classList.toggle('on', b.dataset.capasSub === sub));
+    const secTemas = $('#capas-temas-sec');
+    const secOrden = $('#capas-orden-sec');
+    if (secTemas) secTemas.classList.toggle('oculto', sub !== 'temas');
+    if (secOrden) secOrden.classList.toggle('oculto', sub !== 'orden');
+    if (sub === 'orden') renderOrdenCapas();
+  }
+  document.querySelectorAll('[data-capas-sub]').forEach((b) => {
+    b.addEventListener('click', () => setSubCapas(b.dataset.capasSub));
+  });
+
+  function actualizarBtnTodas() {
+    if (!btnTodasVis) return;
+    const todasOn = CAPAS.every((c) => capas[c.id].getVisible());
+    btnTodasVis.textContent = todasOn ? 'Iniciales' : 'Todas';
+    btnTodasVis.title = todasOn ? 'Volver a las capas visibles por defecto' : 'Hacer visibles todas las capas';
+  }
+
+  function moverCapa(id, accion) {
+    const idx = ordenCapas.indexOf(id);
+    if (idx === -1) return;
+    const soloVis = chkSoloVis && chkSoloVis.checked;
+    if (accion === 'top') {
+      ordenCapas.splice(idx, 1);
+      ordenCapas.push(id);
+    } else if (accion === 'bottom') {
+      ordenCapas.splice(idx, 1);
+      ordenCapas.unshift(id);
+    } else if (accion === 'up') {
+      let target = idx + 1;
+      if (soloVis) {
+        while (target < ordenCapas.length && !capas[ordenCapas[target]].getVisible()) target++;
+      }
+      if (target >= ordenCapas.length) return;
+      ordenCapas.splice(idx, 1);
+      ordenCapas.splice(target, 0, id);
+    } else if (accion === 'down') {
+      let target = idx - 1;
+      if (soloVis) {
+        while (target >= 0 && !capas[ordenCapas[target]].getVisible()) target--;
+      }
+      if (target < 0) return;
+      ordenCapas.splice(idx, 1);
+      ordenCapas.splice(target, 0, id);
+    }
+    aplicarOrdenCapas();
+    renderOrdenCapas();
+    const nom = CAPA_POR_ID[id] ? CAPA_POR_ID[id].titulo : id;
+    msg(`Orden actualizado: ${nom}`);
+  }
+
+  function reordenarCapaSobre(dragId, targetId) {
+    if (!dragId || !targetId || dragId === targetId) return;
+    const fromIdx = ordenCapas.indexOf(dragId);
+    const toIdx = ordenCapas.indexOf(targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    ordenCapas.splice(fromIdx, 1);
+    const newToIdx = ordenCapas.indexOf(targetId);
+    // La lista visual está invertida (arriba = mayor zIndex): soltar sobre target pone drag encima si venía de abajo, o debajo si venía de arriba
+    const insertAt = fromIdx < toIdx ? newToIdx + 1 : newToIdx;
+    ordenCapas.splice(insertAt, 0, dragId);
+    aplicarOrdenCapas();
+    renderOrdenCapas();
+    const nom = CAPA_POR_ID[dragId] ? CAPA_POR_ID[dragId].titulo : dragId;
+    msg(`Superposición actualizada: ${nom}`);
+  }
+
+  let dragCapaId = null;
+  function renderOrdenCapas() {
+    if (!listaOrdenEl) return;
+    actualizarBtnTodas();
+    const soloVis = chkSoloVis && chkSoloVis.checked;
+    // De arriba hacia abajo: mayor zIndex primero
+    const visiblesTopDown = [...ordenCapas].reverse().filter((id) => !soloVis || capas[id].getVisible());
+    listaOrdenEl.innerHTML = '';
+    if (!visiblesTopDown.length) {
+      listaOrdenEl.innerHTML = '<li class="hint">No hay capas visibles. Activá alguna capa o destildá "Solo visibles".</li>';
+      return;
+    }
+    visiblesTopDown.forEach((id, pos) => {
+      const c = CAPA_POR_ID[id];
+      const vis = capas[id].getVisible();
+      const li = document.createElement('li');
+      li.className = 'ord-item' + (vis ? '' : ' apagada');
+      li.draggable = true;
+      li.dataset.id = id;
+      const esPrimero = pos === 0;
+      const esUltimo = pos === visiblesTopDown.length - 1;
+      li.innerHTML = `<span class="ord-grip" title="Arrastrar para reordenar">⋮⋮</span>
+        <span class="ord-pos">${pos + 1}</span>
+        <input type="checkbox" ${vis ? 'checked' : ''} aria-label="Visibilidad de ${esc(c.titulo)}">
+        <span class="ord-nom" title="${esc(c.titulo)}">${esc(c.titulo)}</span>
+        <div class="ord-btns">
+          <button type="button" data-act="top" title="Traer al frente (encima de todo)" ${esPrimero ? 'disabled' : ''}>⤒</button>
+          <button type="button" data-act="up" title="Subir un nivel" ${esPrimero ? 'disabled' : ''}>▲</button>
+          <button type="button" data-act="down" title="Bajar un nivel" ${esUltimo ? 'disabled' : ''}>▼</button>
+          <button type="button" data-act="bottom" title="Enviar al fondo (debajo de todo)" ${esUltimo ? 'disabled' : ''}>⤓</button>
+        </div>`;
+      li.querySelector('input[type="checkbox"]').addEventListener('change', (e) => {
+        capas[id].setVisible(e.target.checked);
+        const chkTema = document.getElementById(`c-${id}`);
+        if (chkTema) chkTema.checked = e.target.checked;
+        actualizarContadores();
+        renderOrdenCapas();
+      });
+      li.querySelectorAll('.ord-btns button').forEach((b) => {
+        b.addEventListener('click', () => moverCapa(id, b.dataset.act));
+      });
+      li.addEventListener('dragstart', (e) => {
+        dragCapaId = id;
+        li.classList.add('dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', id);
+        }
+      });
+      li.addEventListener('dragend', () => {
+        dragCapaId = null;
+        li.classList.remove('dragging');
+        listaOrdenEl.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
+      });
+      li.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (dragCapaId && dragCapaId !== id) li.classList.add('drag-over');
+      });
+      li.addEventListener('dragleave', () => li.classList.remove('drag-over'));
+      li.addEventListener('drop', (e) => {
+        e.preventDefault();
+        li.classList.remove('drag-over');
+        const from = dragCapaId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
+        reordenarCapaSobre(from, id);
+      });
+      listaOrdenEl.appendChild(li);
+    });
+  }
+
+  if (chkSoloVis) chkSoloVis.addEventListener('change', renderOrdenCapas);
+  if (btnTodasVis) {
+    btnTodasVis.addEventListener('click', () => {
+      const todasOn = CAPAS.every((c) => capas[c.id].getVisible());
+      CAPAS.forEach((c) => {
+        const vis = todasOn ? c.on : true;
+        capas[c.id].setVisible(vis);
+        const chkTema = document.getElementById(`c-${c.id}`);
+        if (chkTema) chkTema.checked = vis;
+      });
+      actualizarContadores();
+      renderOrdenCapas();
+      msg(todasOn ? 'Capas restauradas a la selección inicial' : 'Todas las capas activadas (50)');
+    });
+  }
+  if (btnResetOrden) {
+    btnResetOrden.addEventListener('click', () => {
+      ordenCapas = CAPAS.map((c) => c.id);
+      aplicarOrdenCapas();
+      renderOrdenCapas();
+      msg('Orden de superposición restablecido');
+    });
+  }
+  renderOrdenCapas();
+
   // ---- escala y coordenadas ----
   function actualizarEscala() {
     const lat = ol.proj.toLonLat(view.getCenter())[1];
@@ -512,7 +692,7 @@
 
   function mostrar(grupos, modo) {
     const cont = $('#res'); cont.innerHTML = '';
-    const orden = CAPAS.map((c) => c.id);
+    const orden = ordenCapas;
     grupos.sort((a, b) => orden.indexOf(b.capa.id) - orden.indexOf(a.capa.id));
     let n = 0;
     grupos.forEach((g) => {
@@ -1097,5 +1277,5 @@
   }
 
   activar('nav');
-  window.__tpi = { map, view, capas, CAPAS, TEMAS, setBaseMap, setTheme, setTab, togglePanel };
+  window.__tpi = { map, view, capas, CAPAS, TEMAS, setBaseMap, setTheme, setTab, togglePanel, moverCapa, aplicarOrdenCapas, getOrdenCapas: () => [...ordenCapas] };
 })();

@@ -160,12 +160,31 @@
           <h2>Capas del IGN y análisis</h2>
           <span id="capas-resumen" class="pill-cnt">0 activas</span>
         </div>
-        <label class="base-row">
-          <input type="checkbox" id="chk-base" checked>
-          <span>Mapa base (<strong id="base-nombre">OSM</strong>)</span>
-        </label>
-        <input type="search" id="filtro-capas" placeholder="Filtrar las 50 capas por nombre…" aria-label="Filtrar capas">
-        <div id="capas"></div>
+        <div class="sub-tabs" role="tablist" aria-label="Vista de capas">
+          <button type="button" class="sub-tab on" data-capas-sub="temas">Por tema</button>
+          <button type="button" class="sub-tab" data-capas-sub="orden">Superposición</button>
+        </div>
+
+        <div id="capas-temas-sec">
+          <label class="base-row">
+            <input type="checkbox" id="chk-base" checked>
+            <span>Mapa base (<strong id="base-nombre">OSM</strong>)</span>
+          </label>
+          <input type="search" id="filtro-capas" placeholder="Filtrar las 50 capas por nombre…" aria-label="Filtrar capas">
+          <div id="capas"></div>
+        </div>
+
+        <div id="capas-orden-sec" class="oculto">
+          <div class="orden-bar">
+            <label class="orden-chk"><input type="checkbox" id="orden-solo-vis" checked> Solo visibles</label>
+            <div class="orden-bar-btns">
+              <button type="button" id="btn-todas-vis" title="Hacer visibles todas las capas">Todas</button>
+              <button type="button" id="btn-reset-orden" title="Restaurar orden cartográfico original">Restablecer</button>
+            </div>
+          </div>
+          <p class="hint orden-hint">Arrastrá o usá las flechas para decidir qué capa se dibuja <strong>encima</strong> (arriba) o <strong>debajo</strong> (abajo).</p>
+          <ul id="lista-orden" aria-label="Orden de superposición de capas"></ul>
+        </div>
       </section>
 
       <!-- Pestaña 2: Buscar y cercanía -->
