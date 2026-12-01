@@ -387,11 +387,34 @@
       const act = items.filter((it) => capas[it.capa.id].getVisible()).length;
       totalActivas += act;
       det.querySelector('.t-cnt').textContent = `${act}/${items.length}`;
+      const btnT = det.querySelector('.t-toggle');
+      if (btnT) {
+        btnT.textContent = act > 0 ? 'Ocultar' : 'Activar';
+        btnT.title = act > 0 ? 'Desactivar todas las capas de esta categoría' : 'Activar todas las capas de esta categoría';
+        btnT.classList.toggle('activo', act > 0);
+      }
     });
     const resEl = $('#capas-resumen');
     if (resEl) resEl.textContent = `${totalActivas} activas`;
     renderCapasActivas();
   }
+  function setVisibilidadCapas(modo) {
+    CAPAS.forEach((c) => {
+      const vis = modo === 'todas' ? true : (modo === 'ninguna' ? false : !!c.on);
+      capas[c.id].setVisible(vis);
+      const chk = document.getElementById(`c-${c.id}`);
+      if (chk) chk.checked = vis;
+    });
+    actualizarContadores();
+    if (typeof renderOrdenCapas === 'function') renderOrdenCapas();
+    msg(modo === 'todas'
+      ? `Todas las capas activadas (${CAPAS.length})`
+      : (modo === 'ninguna' ? 'Todas las capas desactivadas' : 'Capas restauradas a la selección inicial'));
+  }
+  $('#btn-capas-todas')?.addEventListener('click', () => setVisibilidadCapas('todas'));
+  $('#btn-capas-ninguna')?.addEventListener('click', () => setVisibilidadCapas('ninguna'));
+  $('#btn-capas-iniciales')?.addEventListener('click', () => setVisibilidadCapas('iniciales'));
+
   TEMAS.forEach((t) => {
     const lista = [...CAPAS].reverse().filter((c) => c.tema === t.id);
     if (!lista.length) return;
@@ -399,9 +422,23 @@
     det.className = 'tema';
     det.open = !!t.open;
     det.dataset.defOpen = t.open ? '1' : '';
-    det.innerHTML = `<summary><span class="t-nom">${esc(t.titulo)}</span><span class="t-cnt"></span></summary><ul></ul>`;
+    det.innerHTML = `<summary><span class="t-nom">${esc(t.titulo)}</span><button type="button" class="t-toggle" title="Desactivar todas las capas de esta categoría">Ocultar</button><span class="t-cnt"></span></summary><ul></ul>`;
     const ul = det.querySelector('ul');
     const items = [];
+    det.querySelector('.t-toggle').addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const hayActiva = items.some((it) => capas[it.capa.id].getVisible());
+      const nuevoEstado = !hayActiva;
+      items.forEach(({ capa }) => {
+        capas[capa.id].setVisible(nuevoEstado);
+        const chk = document.getElementById(`c-${capa.id}`);
+        if (chk) chk.checked = nuevoEstado;
+      });
+      actualizarContadores();
+      if (typeof renderOrdenCapas === 'function') renderOrdenCapas();
+      msg(nuevoEstado ? `Categoría "${t.titulo}" activada (${items.length})` : `Categoría "${t.titulo}" desactivada`);
+    });
     lista.forEach((c) => {
       const li = document.createElement('li');
       li.dataset.id = c.id;
@@ -628,17 +665,10 @@
   if (btnTodasVis) {
     btnTodasVis.addEventListener('click', () => {
       const todasOn = CAPAS.every((c) => capas[c.id].getVisible());
-      CAPAS.forEach((c) => {
-        const vis = todasOn ? c.on : true;
-        capas[c.id].setVisible(vis);
-        const chkTema = document.getElementById(`c-${c.id}`);
-        if (chkTema) chkTema.checked = vis;
-      });
-      actualizarContadores();
-      renderOrdenCapas();
-      msg(todasOn ? 'Capas restauradas a la selección inicial' : 'Todas las capas activadas (50)');
+      setVisibilidadCapas(todasOn ? 'iniciales' : 'todas');
     });
   }
+  $('#btn-ninguna-vis')?.addEventListener('click', () => setVisibilidadCapas('ninguna'));
   if (btnResetOrden) {
     btnResetOrden.addEventListener('click', () => {
       ordenCapas = CAPAS.map((c) => c.id);

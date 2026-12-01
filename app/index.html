@@ -202,6 +202,11 @@
         </div>
 
         <div id="capas-temas-sec">
+          <div class="capas-bulk" role="group" aria-label="Visibilidad global de capas">
+            <button type="button" id="btn-capas-todas" title="Activar las 50 capas a la vez">Mostrar todas</button>
+            <button type="button" id="btn-capas-ninguna" title="Desactivar todas las capas de un clic">Ocultar todas</button>
+            <button type="button" id="btn-capas-iniciales" title="Volver a las 8 capas iniciales">Iniciales</button>
+          </div>
           <label class="base-row">
             <input type="checkbox" id="chk-base" checked>
             <span>Mapa base (<strong id="base-nombre">OSM</strong>)</span>
@@ -215,6 +220,7 @@
             <label class="orden-chk"><input type="checkbox" id="orden-solo-vis" checked> Solo visibles</label>
             <div class="orden-bar-btns">
               <button type="button" id="btn-todas-vis" title="Hacer visibles todas las capas">Todas</button>
+              <button type="button" id="btn-ninguna-vis" title="Desactivar todas las capas">Ninguna</button>
               <button type="button" id="btn-reset-orden" title="Restaurar orden cartográfico original">Restablecer</button>
             </div>
           </div>
