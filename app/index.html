@@ -3,106 +3,254 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SIG IGN 250 — Visor</title>
+<title>SIG IGN 250 — Visor Web v2</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%276%27 fill=%27%231f4e9c%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="lib/ol.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>SIG IGN 250 <small>Visor web · TPI SIG 2026 · Grupo 6</small></h1>
-  <nav id="tools" aria-label="Herramientas">
-    <button data-tool="nav" class="on" title="Mover y hacer zoom">Navegar</button>
-    <button data-tool="punto" title="Consulta gráfica por punto">Consulta punto</button>
-    <button data-tool="rect" title="Consulta gráfica por rectángulo">Consulta rectángulo</button>
-    <button data-tool="medir" title="Medir distancias">Medir</button>
-    <button data-tool="cercania" title="Consultar cercanía en metros reales haciendo clic en el mapa">Cercanía</button>
-    <button data-tool="simulador" title="Simular obra sobre un tramo de la RN 11">Simulador obra</button>
-    <button data-tool="recorrido" title="Recorrido animado de la RN 11 de sur a norte">Recorrido RN 11</button>
-    <button data-tool="agregar" title="Agregar un elemento nuevo">Agregar elemento</button>
-    <button id="limpiar" title="Limpiar selección y mediciones">Limpiar</button>
-  </nav>
-</header>
-<main>
-  <aside id="panel">
-    <section id="buscador">
-      <h2>Buscar localidad y cercanía</h2>
-      <form id="frm-buscar" class="fila-busq">
-        <input type="search" id="buscar-loc" placeholder="Ej: Resistencia, Saenz Pena…" aria-label="Buscar localidad">
-        <button type="submit" id="btn-buscar">Buscar</button>
-      </form>
-      <div class="fila-cerc">
-        <label for="radio-cerc">Radio cercanía (km)</label>
-        <input type="number" id="radio-cerc" min="1" max="100" step="1" value="15">
-      </div>
-      <ul id="res-loc"></ul>
-    </section>
-    <section id="sim-sec" class="oculto">
-      <h2>Simulador de obra — RN 11</h2>
-      <div class="sim-grid">
-        <label>Desde (km) <input type="number" id="sim-desde" min="0" max="172.4" step="0.5" value="0"></label>
-        <label>Hasta (km) <input type="number" id="sim-hasta" min="0" max="172.4" step="0.5" value="172.4"></label>
-      </div>
-      <div class="sim-presets">
-        <button type="button" data-sim="0,172.4">Completa</button>
-        <button type="button" data-sim="0,60">Sur (0–60)</button>
-        <button type="button" data-sim="50,100">Resistencia (50–100)</button>
-        <button type="button" data-sim="100,172.4">Norte (100–172)</button>
-      </div>
-      <label class="sim-rad">Radio de influencia: <strong id="sim-radio-val">10 km</strong>
-        <input type="range" id="sim-radio" min="1" max="50" step="1" value="10">
-      </label>
-      <button type="button" id="btn-simular" class="on sim-go">Simular obra</button>
-      <div id="sim-resumen"></div>
-    </section>
-    <section id="rec-sec" class="oculto">
-      <h2>Recorrido de la RN 11 (sur → norte)</h2>
-      <div class="rec-top">
-        <strong id="rec-km">0,0 / 172,4 km</strong>
-        <select id="rec-vel" title="Velocidad del recorrido" aria-label="Velocidad">
-          <option value="12">1x</option>
-          <option value="25" selected>2x</option>
-          <option value="60">5x</option>
-        </select>
-      </div>
-      <input type="range" id="rec-prog" min="0" max="172.4" step="0.2" value="0" aria-label="Progreso del recorrido">
-      <div class="rec-btns">
-        <button type="button" id="rec-play" class="on">Iniciar</button>
-        <button type="button" id="rec-reset">Reiniciar</button>
-        <button type="button" id="rec-salir">Salir</button>
-      </div>
-      <label class="rec-seg"><input type="checkbox" id="rec-seguir" checked> Seguir marcador</label>
-      <div class="rec-cnt">Puentes avisados: <strong id="rec-pue">0 / 21</strong> · Localidades: <strong id="rec-loc">0</strong></div>
-      <div id="rec-aviso" class="hint">Listo para iniciar el recorrido.</div>
-      <ul id="rec-log"></ul>
-    </section>
-    <section>
-      <h2>Capas</h2>
-      <label class="base"><input type="checkbox" id="chk-base" checked> Mapa base (OpenStreetMap)</label>
-      <input type="search" id="filtro-capas" placeholder="Filtrar capas por nombre…" aria-label="Filtrar capas">
-      <div id="capas"></div>
-    </section>
-    <section id="resultados">
-      <h2>Resultados</h2>
-      <label class="campo-consulta">Capa a consultar
-        <select id="capa-consulta"></select>
-      </label>
-      <div id="res"><p class="hint">Elegí “Consulta punto” o “Consulta rectángulo” y marcá en el mapa.</p></div>
-    </section>
-  </aside>
-  <div id="mapa">
+<div id="app">
+  <!-- Mapa a pantalla completa -->
+  <div id="mapa" role="application" aria-label="Mapa interactivo SIG IGN 250">
     <div id="barra-edicion" class="oculto">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
       <span>Arrastrá el punto o vértices en el mapa</span>
       <button type="button" id="ed-continuar" class="on">Listo</button>
       <button type="button" id="ed-cancelar">Cancelar</button>
     </div>
   </div>
-</main>
-<footer>
-  <span id="escala">Escala 1:—</span>
-  <span id="coord">—</span>
-  <span id="msg"></span>
-</footer>
+
+  <!-- Barra superior flotante -->
+  <header id="topbar">
+    <div class="brand">
+      <button type="button" id="btn-panel" class="icon-btn" title="Mostrar u ocultar panel lateral" aria-label="Alternar panel lateral" aria-expanded="true">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+      </button>
+      <div class="brand-txt">
+        <h1>SIG IGN 250 <span class="badge-v2">v2</span></h1>
+        <small>Chaco · RN 11 · Grupo 6</small>
+      </div>
+    </div>
+
+    <nav id="tools" aria-label="Herramientas del mapa">
+      <button type="button" data-tool="nav" class="on" title="Mover y hacer zoom (Navegar)">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10V6a2 2 0 0 0-4 0v8l-1.5-1.5a2 2 0 0 0-2.8 2.8L7 21h9a4 4 0 0 0 4-4v-5a2 2 0 0 0-4 0"/></svg>
+        <span>Navegar</span>
+      </button>
+      <button type="button" data-tool="punto" title="Consulta gráfica por punto">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <span>Punto</span>
+      </button>
+      <button type="button" data-tool="rect" title="Consulta gráfica por rectángulo">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1.5" stroke-dasharray="3 2"/></svg>
+        <span>Rectángulo</span>
+      </button>
+      <button type="button" data-tool="medir" title="Medir distancias en el mapa">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.3 8.7 15.3 2.7a1 1 0 0 0-1.4 0L2.7 13.9a1 1 0 0 0 0 1.4l6 6a1 1 0 0 0 1.4 0L21.3 10.1a1 1 0 0 0 0-1.4Z"/><path d="m7.5 10.5 2 2M10.5 7.5l2 2M13.5 4.5l2 2"/></svg>
+        <span>Medir</span>
+      </button>
+      <button type="button" data-tool="cercania" title="Consultar cercanía en metros reales haciendo clic en el mapa">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>
+        <span>Cercanía</span>
+      </button>
+      <button type="button" data-tool="simulador" title="Simular obra sobre un tramo de la RN 11">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18M5 17l2-9h10l2 9M9 8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>
+        <span>Simulador</span>
+      </button>
+      <button type="button" data-tool="recorrido" title="Recorrido animado de la RN 11 de sur a norte">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H13a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h4.5"/></svg>
+        <span>Recorrido</span>
+      </button>
+      <button type="button" data-tool="agregar" title="Agregar un elemento nuevo a Observaciones (WFS-T)">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span>Agregar</span>
+      </button>
+      <button type="button" id="limpiar" title="Limpiar selección y mediciones">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
+        <span>Limpiar</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- Controles rápidos flotantes a la derecha -->
+  <div id="map-controls" aria-label="Controles del mapa">
+    <div class="ctrl-group">
+      <button type="button" id="btn-zoom-in" class="icon-btn" title="Acercar" aria-label="Acercar">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+      <button type="button" id="btn-zoom-out" class="icon-btn" title="Alejar" aria-label="Alejar">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+      <button type="button" id="btn-home" class="icon-btn" title="Volver a vista inicial (Chaco)" aria-label="Volver a vista inicial">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+      </button>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="basemap-wrap">
+        <button type="button" id="btn-basemap" class="icon-btn" title="Cambiar mapa base" aria-label="Selector de mapa base" aria-expanded="false">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+        </button>
+        <div id="basemap-menu" class="popover oculto" role="dialog" aria-label="Mapa base">
+          <div class="pop-head">
+            <strong>Mapa base</strong>
+            <span id="base-op-val">60%</span>
+          </div>
+          <div class="basemap-grid" id="basemap-opts">
+            <button type="button" data-base="osm" class="bm-opt on">
+              <span class="bm-swatch bm-osm"></span><span>OSM</span>
+            </button>
+            <button type="button" data-base="sat" class="bm-opt">
+              <span class="bm-swatch bm-sat"></span><span>Satélite</span>
+            </button>
+            <button type="button" data-base="topo" class="bm-opt">
+              <span class="bm-swatch bm-topo"></span><span>Topográfico</span>
+            </button>
+            <button type="button" data-base="dark" class="bm-opt">
+              <span class="bm-swatch bm-dark"></span><span>Oscuro</span>
+            </button>
+            <button type="button" data-base="none" class="bm-opt bm-wide">
+              <span class="bm-swatch bm-none"></span><span>Sin mapa base</span>
+            </button>
+          </div>
+          <label class="pop-slider">Opacidad del mapa base
+            <input type="range" id="base-opacity" min="0" max="100" step="5" value="60">
+          </label>
+        </div>
+      </div>
+
+      <button type="button" id="btn-tema" class="icon-btn" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema claro u oscuro">
+        <svg class="ic ic-sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        <svg class="ic ic-luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
+      </button>
+
+      <button type="button" id="btn-fullscreen" class="icon-btn" title="Pantalla completa" aria-label="Pantalla completa">
+        <svg class="ic ic-fs-enter" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        <svg class="ic ic-fs-exit oculto" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Panel lateral flotante con pestañas -->
+  <aside id="panel" aria-label="Panel de control">
+    <div class="panel-tabs" role="tablist">
+      <button type="button" role="tab" data-tab="capas" aria-selected="true" class="tab on">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+        <span>Capas</span>
+      </button>
+      <button type="button" role="tab" data-tab="buscar" aria-selected="false" class="tab">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span>Buscar</span>
+      </button>
+      <button type="button" role="tab" data-tab="analisis" aria-selected="false" class="tab">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg>
+        <span>Análisis</span>
+      </button>
+      <button type="button" role="tab" data-tab="resultados" aria-selected="false" class="tab">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
+        <span>Resultados</span>
+        <span id="badge-res" class="tab-badge oculto">0</span>
+      </button>
+    </div>
+
+    <div class="panel-body">
+      <!-- Pestaña 1: Capas -->
+      <section class="tab-pane on" data-pane="capas">
+        <div class="pane-head">
+          <h2>Capas del IGN y análisis</h2>
+          <span id="capas-resumen" class="pill-cnt">0 activas</span>
+        </div>
+        <label class="base-row">
+          <input type="checkbox" id="chk-base" checked>
+          <span>Mapa base (<strong id="base-nombre">OSM</strong>)</span>
+        </label>
+        <input type="search" id="filtro-capas" placeholder="Filtrar las 50 capas por nombre…" aria-label="Filtrar capas">
+        <div id="capas"></div>
+      </section>
+
+      <!-- Pestaña 2: Buscar y cercanía -->
+      <section class="tab-pane" data-pane="buscar" id="buscador">
+        <h2>Buscar localidad y cercanía</h2>
+        <form id="frm-buscar" class="fila-busq">
+          <input type="search" id="buscar-loc" placeholder="Ej: Resistencia, Saenz Pena…" aria-label="Buscar localidad">
+          <button type="submit" id="btn-buscar" class="on">Buscar</button>
+        </form>
+        <div class="fila-cerc">
+          <label for="radio-cerc">Radio cercanía (km)</label>
+          <input type="number" id="radio-cerc" min="1" max="100" step="1" value="15">
+        </div>
+        <p class="hint">Buscá una localidad para centrar el mapa, o usá la herramienta <strong>Cercanía</strong> para consultar a distancia real en metros.</p>
+        <ul id="res-loc"></ul>
+      </section>
+
+      <!-- Pestaña 3: Análisis (Simulador + Recorrido) -->
+      <section class="tab-pane" data-pane="analisis">
+        <div class="sub-tabs" role="tablist" aria-label="Herramientas de análisis">
+          <button type="button" class="sub-tab on" data-sub="sim">Simulador de obra</button>
+          <button type="button" class="sub-tab" data-sub="rec">Recorrido RN 11</button>
+        </div>
+
+        <section id="sim-sec">
+          <h2>Simulador de obra — RN 11</h2>
+          <div class="sim-grid">
+            <label>Desde (km) <input type="number" id="sim-desde" min="0" max="172.4" step="0.5" value="0"></label>
+            <label>Hasta (km) <input type="number" id="sim-hasta" min="0" max="172.4" step="0.5" value="172.4"></label>
+          </div>
+          <div class="sim-presets">
+            <button type="button" data-sim="0,172.4">Completa</button>
+            <button type="button" data-sim="0,60">Sur (0–60)</button>
+            <button type="button" data-sim="50,100">Resistencia (50–100)</button>
+            <button type="button" data-sim="100,172.4">Norte (100–172)</button>
+          </div>
+          <label class="sim-rad">Radio de influencia: <strong id="sim-radio-val">10 km</strong>
+            <input type="range" id="sim-radio" min="1" max="50" step="1" value="10">
+          </label>
+          <button type="button" id="btn-simular" class="on sim-go">Simular obra</button>
+          <div id="sim-resumen"></div>
+        </section>
+
+        <section id="rec-sec" class="oculto">
+          <h2>Recorrido de la RN 11 (sur → norte)</h2>
+          <div class="rec-top">
+            <strong id="rec-km">0,0 / 172,4 km</strong>
+            <select id="rec-vel" title="Velocidad del recorrido" aria-label="Velocidad">
+              <option value="12">1x</option>
+              <option value="25" selected>2x</option>
+              <option value="60">5x</option>
+            </select>
+          </div>
+          <input type="range" id="rec-prog" min="0" max="172.4" step="0.2" value="0" aria-label="Progreso del recorrido">
+          <div class="rec-btns">
+            <button type="button" id="rec-play" class="on">Iniciar</button>
+            <button type="button" id="rec-reset">Reiniciar</button>
+            <button type="button" id="rec-salir">Salir</button>
+          </div>
+          <label class="rec-seg"><input type="checkbox" id="rec-seguir" checked> Seguir marcador</label>
+          <div class="rec-cnt">Puentes avisados: <strong id="rec-pue">0 / 21</strong> · Localidades: <strong id="rec-loc">0</strong></div>
+          <div id="rec-aviso" class="hint">Listo para iniciar el recorrido.</div>
+          <ul id="rec-log"></ul>
+        </section>
+      </section>
+
+      <!-- Pestaña 4: Resultados -->
+      <section class="tab-pane" data-pane="resultados" id="resultados">
+        <h2>Resultados de consulta</h2>
+        <label class="campo-consulta">Capa a consultar
+          <select id="capa-consulta"></select>
+        </label>
+        <div id="res"><p class="hint">Elegí “Punto” o “Rectángulo” en la barra superior y marcá en el mapa.</p></div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Barra de estado inferior flotante -->
+  <footer id="statusbar">
+    <span id="escala">Escala 1:—</span>
+    <span class="sep" aria-hidden="true">·</span>
+    <span id="coord">—</span>
+    <span id="msg"></span>
+  </footer>
+</div>
 
 <dialog id="dlg">
   <form method="dialog" id="frm">

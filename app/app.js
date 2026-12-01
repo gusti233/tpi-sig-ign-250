@@ -76,8 +76,39 @@
   const escXml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
   const norm = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-  // ---- mapa ----
-  const base = new ol.layer.Tile({ source: new ol.source.OSM(), opacity: 0.6 });
+  // ---- mapas base ----
+  const BASEMAPS = {
+    osm: {
+      nombre: 'OSM',
+      crear: () => new ol.source.OSM(),
+    },
+    sat: {
+      nombre: 'Satélite',
+      crear: () => new ol.source.XYZ({
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        attributions: 'Tiles © Esri',
+        maxZoom: 19,
+      }),
+    },
+    topo: {
+      nombre: 'Topográfico',
+      crear: () => new ol.source.XYZ({
+        url: 'https://tile.opentopomap.org/{z}/{x}/{y}.png',
+        attributions: '© OpenTopoMap (CC-BY-SA)',
+        maxZoom: 17,
+      }),
+    },
+    dark: {
+      nombre: 'Oscuro',
+      crear: () => new ol.source.XYZ({
+        url: 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
+        attributions: '© OpenStreetMap · © CARTO',
+        maxZoom: 19,
+      }),
+    },
+  };
+  let baseActual = 'osm';
+  const base = new ol.layer.Tile({ source: BASEMAPS.osm.crear(), opacity: 0.6 });
   const capas = {};
   CAPAS.forEach((c) => {
     capas[c.id] = new ol.layer.Image({
@@ -120,19 +151,175 @@
     target: 'mapa',
     layers: [base, ...CAPAS.map((c) => capas[c.id]), selLayer, medLayer, editLayer, recLayer],
     view,
-    controls: ol.control.defaults.defaults().extend([new ol.control.ScaleLine({ units: 'metric', bar: true, steps: 4, text: false, minWidth: 100 }), new ol.control.FullScreen()]),
+    controls: ol.control.defaults.defaults({ zoom: false }).extend([new ol.control.ScaleLine({ units: 'metric', bar: true, steps: 4, text: false, minWidth: 100 })]),
   });
 
-  map.getView().fit(ol.proj.transformExtent([-62.8, -29.2, -57.8, -24.2], 'EPSG:4326', view.getProjection()), { size: map.getSize() });
+  const EXTENT_CHACO = ol.proj.transformExtent([-62.8, -29.2, -57.8, -24.2], 'EPSG:4326', view.getProjection());
+  function irVistaInicial(animar) {
+    view.fit(EXTENT_CHACO, { size: map.getSize(), padding: [60, 40, 50, 40], duration: animar ? 350 : 0 });
+  }
+  irVistaInicial(false);
 
-  // ---- panel de capas agrupadas por tema + filtro + leyenda ----
+  // ---- tema claro / oscuro manual ----
+  function temaOscuroActivo() {
+    const t = document.documentElement.dataset.theme;
+    if (t === 'dark') return true;
+    if (t === 'light') return false;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  function setTheme(modo) {
+    if (modo === 'dark' || modo === 'light') {
+      document.documentElement.dataset.theme = modo;
+      try { localStorage.setItem('tpi-theme', modo); } catch (e) { /* ignorar */ }
+    } else {
+      delete document.documentElement.dataset.theme;
+      try { localStorage.removeItem('tpi-theme'); } catch (e) { /* ignorar */ }
+    }
+  }
+  try {
+    const savedTheme = localStorage.getItem('tpi-theme');
+    if (savedTheme === 'dark' || savedTheme === 'light') document.documentElement.dataset.theme = savedTheme;
+  } catch (e) { /* ignorar */ }
+  const btnTema = $('#btn-tema');
+  if (btnTema) {
+    btnTema.addEventListener('click', () => {
+      const next = temaOscuroActivo() ? 'light' : 'dark';
+      setTheme(next);
+      msg(next === 'dark' ? 'Tema oscuro activado' : 'Tema claro activado');
+    });
+  }
+
+  // ---- panel lateral colapsable y pestañas ----
+  const panelEl = $('#panel');
+  const btnPanel = $('#btn-panel');
+  function togglePanel(abrir) {
+    if (!panelEl) return;
+    const colapsado = typeof abrir === 'boolean' ? !abrir : !panelEl.classList.contains('colapsado');
+    panelEl.classList.toggle('colapsado', colapsado);
+    if (btnPanel) btnPanel.setAttribute('aria-expanded', String(!colapsado));
+  }
+  if (btnPanel) btnPanel.addEventListener('click', () => togglePanel());
+
+  function setTab(id, abrirPanel = true) {
+    document.querySelectorAll('.panel-tabs .tab').forEach((b) => {
+      const on = b.dataset.tab === id;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('on', p.dataset.pane === id));
+    if (abrirPanel) togglePanel(true);
+  }
+  document.querySelectorAll('.panel-tabs .tab').forEach((b) => {
+    b.addEventListener('click', () => setTab(b.dataset.tab, true));
+  });
+
+  function setSubAnalisis(sub) {
+    document.querySelectorAll('.sub-tab').forEach((b) => b.classList.toggle('on', b.dataset.sub === sub));
+    const simSec = $('#sim-sec');
+    const recSec = $('#rec-sec');
+    if (simSec) simSec.classList.toggle('oculto', sub !== 'sim');
+    if (recSec) recSec.classList.toggle('oculto', sub !== 'rec');
+  }
+  document.querySelectorAll('.sub-tab').forEach((b) => {
+    b.addEventListener('click', () => {
+      setSubAnalisis(b.dataset.sub);
+      if (b.dataset.sub === 'sim') activar('simulador');
+      if (b.dataset.sub === 'rec') activar('recorrido');
+    });
+  });
+
+  function actualizarBadgeResultados(n) {
+    const b = $('#badge-res');
+    if (!b) return;
+    b.textContent = String(n);
+    b.classList.toggle('oculto', !n);
+  }
+
+  // ---- controles rápidos (zoom, home, fullscreen, mapa base) ----
+  const btnZoomIn = $('#btn-zoom-in');
+  const btnZoomOut = $('#btn-zoom-out');
+  const btnHome = $('#btn-home');
+  const btnFs = $('#btn-fullscreen');
+  if (btnZoomIn) btnZoomIn.addEventListener('click', () => view.animate({ zoom: Math.min(view.getMaxZoom() || 19, (view.getZoom() || 7) + 1), duration: 200 }));
+  if (btnZoomOut) btnZoomOut.addEventListener('click', () => view.animate({ zoom: Math.max(view.getMinZoom() || 3, (view.getZoom() || 7) - 1), duration: 200 }));
+  if (btnHome) btnHome.addEventListener('click', () => { irVistaInicial(true); msg('Vista inicial (Chaco)'); });
+  if (btnFs) {
+    btnFs.addEventListener('click', () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
+    });
+    document.addEventListener('fullscreenchange', () => {
+      const fs = !!document.fullscreenElement;
+      btnFs.classList.toggle('on', fs);
+      const ent = btnFs.querySelector('.ic-fs-enter');
+      const ex = btnFs.querySelector('.ic-fs-exit');
+      if (ent) ent.classList.toggle('oculto', fs);
+      if (ex) ex.classList.toggle('oculto', !fs);
+    });
+  }
+
+  const btnBasemap = $('#btn-basemap');
+  const basemapMenu = $('#basemap-menu');
+  const baseOpacityInp = $('#base-opacity');
+  const baseOpVal = $('#base-op-val');
+  const baseNombreEl = $('#base-nombre');
+  function setBaseMap(id) {
+    if (id === 'none') {
+      base.setVisible(false);
+      if ($('#chk-base')) $('#chk-base').checked = false;
+      if (baseNombreEl) baseNombreEl.textContent = 'Apagado';
+    } else if (BASEMAPS[id]) {
+      baseActual = id;
+      base.setSource(BASEMAPS[id].crear());
+      base.setVisible(true);
+      if ($('#chk-base')) $('#chk-base').checked = true;
+      if (baseNombreEl) baseNombreEl.textContent = BASEMAPS[id].nombre;
+    }
+    document.querySelectorAll('#basemap-opts .bm-opt').forEach((b) => {
+      b.classList.toggle('on', b.dataset.base === (base.getVisible() ? baseActual : 'none'));
+    });
+  }
+  if (btnBasemap && basemapMenu) {
+    btnBasemap.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = basemapMenu.classList.toggle('oculto') === false;
+      btnBasemap.classList.toggle('on', open);
+      btnBasemap.setAttribute('aria-expanded', String(open));
+    });
+    document.addEventListener('click', (e) => {
+      if (!basemapMenu.classList.contains('oculto') && !basemapMenu.contains(e.target) && e.target !== btnBasemap && !btnBasemap.contains(e.target)) {
+        basemapMenu.classList.add('oculto');
+        btnBasemap.classList.remove('on');
+        btnBasemap.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+  document.querySelectorAll('#basemap-opts .bm-opt').forEach((b) => {
+    b.addEventListener('click', () => {
+      setBaseMap(b.dataset.base);
+      msg(b.dataset.base === 'none' ? 'Mapa base oculto' : `Mapa base: ${BASEMAPS[b.dataset.base].nombre}`);
+    });
+  });
+  if (baseOpacityInp) {
+    baseOpacityInp.addEventListener('input', () => {
+      const v = Number(baseOpacityInp.value);
+      base.setOpacity(v / 100);
+      if (baseOpVal) baseOpVal.textContent = `${v}%`;
+    });
+  }
+
+  // ---- panel de capas agrupadas por tema + filtro + opacidad + leyenda ----
   const contCapas = $('#capas');
   const gruposDom = [];
   function actualizarContadores() {
+    let totalActivas = 0;
     gruposDom.forEach(({ det, items }) => {
       const act = items.filter((it) => capas[it.capa.id].getVisible()).length;
+      totalActivas += act;
       det.querySelector('.t-cnt').textContent = `${act}/${items.length}`;
     });
+    const resEl = $('#capas-resumen');
+    if (resEl) resEl.textContent = `${totalActivas} activas`;
   }
   TEMAS.forEach((t) => {
     const lista = [...CAPAS].reverse().filter((c) => c.tema === t.id);
@@ -149,17 +336,36 @@
       li.dataset.id = c.id;
       li.dataset.busq = norm(`${c.titulo} ${c.id} ${t.titulo}`);
       li.innerHTML = `<div class="fila"><input type="checkbox" id="c-${c.id}" ${c.on ? 'checked' : ''}>
-        <label for="c-${c.id}">${esc(c.titulo)}</label><button class="leyb" title="Mostrar la leyenda">Leyenda</button></div>
+        <label for="c-${c.id}">${esc(c.titulo)}</label>
+        <button type="button" class="opb" title="Ajustar opacidad de la capa">100%</button>
+        <button type="button" class="leyb" title="Mostrar la leyenda">Leyenda</button></div>
+        <div class="op-box"><input type="range" min="10" max="100" step="5" value="100" aria-label="Opacidad de ${esc(c.titulo)}"><span>100%</span></div>
         <div class="ley"></div>`;
       ul.appendChild(li);
-      li.querySelector('input').addEventListener('change', (e) => {
+      li.querySelector('input[type="checkbox"]').addEventListener('change', (e) => {
         capas[c.id].setVisible(e.target.checked);
         actualizarContadores();
       });
+      const opBtn = li.querySelector('.opb');
+      const opBox = li.querySelector('.op-box');
+      const opRange = opBox.querySelector('input');
+      const opSpan = opBox.querySelector('span');
+      opBtn.addEventListener('click', () => {
+        const open = opBox.classList.toggle('open');
+        opBtn.classList.toggle('on', open);
+      });
+      opRange.addEventListener('input', () => {
+        const v = Number(opRange.value);
+        capas[c.id].setOpacity(v / 100);
+        opSpan.textContent = `${v}%`;
+        opBtn.textContent = `${v}%`;
+      });
       const ley = li.querySelector('.ley');
-      li.querySelector('.leyb').addEventListener('click', () => {
-        ley.classList.toggle('open');
-        if (ley.classList.contains('open')) refrescarLeyenda(c.id, ley);
+      const leyBtn = li.querySelector('.leyb');
+      leyBtn.addEventListener('click', () => {
+        const open = ley.classList.toggle('open');
+        leyBtn.classList.toggle('on', open);
+        if (open) refrescarLeyenda(c.id, ley);
       });
       items.push({ capa: c, li });
     });
@@ -196,7 +402,10 @@
     const li = el.closest('li');
     if (li && li.dataset.id) refrescarLeyenda(li.dataset.id, el);
   }));
-  $('#chk-base').addEventListener('change', (e) => base.setVisible(e.target.checked));
+  $('#chk-base').addEventListener('change', (e) => {
+    if (e.target.checked) setBaseMap(baseActual || 'osm');
+    else setBaseMap('none');
+  });
 
   // ---- escala y coordenadas ----
   function actualizarEscala() {
@@ -218,14 +427,14 @@
     herramienta = t;
     botones.forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
     if (interaccion) { map.removeInteraction(interaccion); interaccion = null; }
+    const tipog = document.getElementById('tipog');
+    if (tipog && t !== 'agregar') tipog.style.display = 'none';
     map.getTargetElement().style.cursor = t === 'nav' ? '' : 'crosshair';
     if (t === 'rect') { interaccion = new ol.interaction.DragBox({ condition: ol.events.condition.always }); interaccion.on('boxend', () => consultaRect(interaccion.getGeometry())); }
     if (t === 'medir') { prepararMedicion(); }
     if (t === 'agregar') { prepararAlta(); }
-    const simSec = $('#sim-sec');
-    if (simSec) simSec.classList.toggle('oculto', t !== 'simulador');
-    const recSec = $('#rec-sec');
-    if (recSec) recSec.classList.toggle('oculto', t !== 'recorrido');
+    if (t === 'simulador') { setTab('analisis', true); setSubAnalisis('sim'); }
+    if (t === 'recorrido') { setTab('analisis', true); setSubAnalisis('rec'); }
     if (t !== 'recorrido' && typeof detenerRecorrido === 'function') detenerRecorrido(false);
     if (t === 'simulador' || t === 'recorrido') { map.getTargetElement().style.cursor = ''; }
     if (t === 'recorrido' && typeof prepararRecorrido === 'function') prepararRecorrido();
@@ -233,7 +442,7 @@
     msg({ nav: '', punto: 'Hacé clic sobre el mapa', rect: 'Mantené apretado y arrastrá para dibujar el rectángulo', medir: 'Clic para cada vértice, doble clic para terminar', cercania: 'Hacé clic en el mapa para consultar cercanía en metros reales', simulador: 'Elegí el tramo de la RN 11 y el radio (1 a 50 km) y hacé clic en Simular obra', recorrido: 'Usá Iniciar / Pausar / Salir para recorrer la RN 11 de sur a norte', agregar: 'Elegí la geometría y dibujá' }[t]);
   }
   botones.forEach((b) => b.addEventListener('click', () => activar(b.dataset.tool)));
-  $('#limpiar').addEventListener('click', () => { sel.clear(); med.clear(); limpiarEdicionGeom(); editando = null; $('#res').innerHTML = '<p class="hint">Sin resultados.</p>'; const rl = $('#res-loc'); if (rl) rl.innerHTML = ''; const sr = $('#sim-resumen'); if (sr) sr.innerHTML = ''; document.querySelectorAll('.medida').forEach((e) => e.remove()); msg(''); });
+  $('#limpiar').addEventListener('click', () => { sel.clear(); med.clear(); limpiarEdicionGeom(); editando = null; $('#res').innerHTML = '<p class="hint">Sin resultados.</p>'; actualizarBadgeResultados(0); const rl = $('#res-loc'); if (rl) rl.innerHTML = ''; const sr = $('#sim-resumen'); if (sr) sr.innerHTML = ''; document.querySelectorAll('.medida').forEach((e) => e.remove()); msg(''); });
 
   // ---- selector de capa a consultar ----
   const selConsulta = $('#capa-consulta');
@@ -337,6 +546,8 @@
       cont.appendChild(d);
     });
     if (!n) cont.innerHTML = `<p class="hint">Sin elementos en la consulta por ${modo}.</p>`;
+    actualizarBadgeResultados(n);
+    setTab('resultados', true);
     msg(n ? `${n} elemento(s) encontrado(s)` : '');
   }
 
@@ -598,6 +809,8 @@
       cont.innerHTML = '';
       if (!feats.length) {
         cont.innerHTML = `<p class="hint">Sin elementos a menos de ${km} km.</p>`;
+        actualizarBadgeResultados(0);
+        setTab('resultados', true);
         msg(`0 elementos en ${km} km`);
         return;
       }
@@ -631,6 +844,8 @@
         });
         cont.appendChild(d);
       });
+      actualizarBadgeResultados(feats.length);
+      setTab('resultados', true);
       msg(`${feats.length} elemento(s) a ≤ ${km} km`);
     } catch (err) {
       msg('Error al consultar cercanía');
@@ -709,6 +924,7 @@
         });
         cont.appendChild(grp);
       });
+      actualizarBadgeResultados(fEl.length);
       msg(`Simulación: ${nfmt(s.pob_chaco)} hab. (Chaco), ${s.puentes} puentes`);
     } catch (err) {
       msg('Error al simular la obra');
@@ -881,5 +1097,5 @@
   }
 
   activar('nav');
-  window.__tpi = { map, view, capas, CAPAS, TEMAS };
+  window.__tpi = { map, view, capas, CAPAS, TEMAS, setBaseMap, setTheme, setTab, togglePanel };
 })();
