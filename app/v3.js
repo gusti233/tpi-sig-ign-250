@@ -1326,6 +1326,182 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     }
   });
 
+  // =========================================================================
+  // 11. COMPARADOR VISUAL DE CAPAS (SWIPE SLIDER / CORTINA DESLIZABLE)
+  // =========================================================================
+  const btnSwipe = $('#btn-swipe-tool');
+  const swipeBar = $('#swipe-bar');
+  const swipeDivider = $('#swipe-divider');
+  const swipeHandle = $('#swipe-handle');
+  const selSwIzq = $('#swipe-izq');
+  const selSwDer = $('#swipe-der');
+  const chkSwAislar = $('#swipe-aislar');
+  const inpSwRange = $('#swipe-range');
+  const tagSwIzq = $('#swipe-tag-izq');
+  const tagSwDer = $('#swipe-tag-der');
+
+  const SWIPE_BASES = {
+    'base:osm': { titulo: 'Mapa base: OSM', crear: () => new ol.source.OSM({ crossOrigin: 'anonymous' }) },
+    'base:sat': { titulo: 'Mapa base: Satélite', crear: () => new ol.source.XYZ({ url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', crossOrigin: 'anonymous', maxZoom: 19 }) },
+    'base:topo': { titulo: 'Mapa base: Topográfico', crear: () => new ol.source.XYZ({ url: 'https://tile.opentopomap.org/{z}/{x}/{y}.png', crossOrigin: 'anonymous', maxZoom: 17 }) },
+    'base:dark': { titulo: 'Mapa base: Oscuro', crear: () => new ol.source.XYZ({ url: 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', crossOrigin: 'anonymous', maxZoom: 19 }) },
+  };
+
+  function poblarSelectSwipe(selEl, defVal) {
+    if (!selEl) return;
+    selEl.innerHTML = '';
+    const ogBase = document.createElement('optgroup');
+    ogBase.label = 'Mapas base';
+    Object.entries(SWIPE_BASES).forEach(([k, v]) => ogBase.appendChild(new Option(v.titulo, k)));
+    selEl.appendChild(ogBase);
+    (T.TEMAS || []).forEach((t) => {
+      const lista = [...CAPAS].reverse().filter((c) => c.tema === t.id);
+      if (!lista.length) return;
+      const og = document.createElement('optgroup');
+      og.label = t.titulo;
+      lista.forEach((c) => og.appendChild(new Option(c.titulo, `wms:${c.id}`)));
+      selEl.appendChild(og);
+    });
+    selEl.value = defVal;
+  }
+  poblarSelectSwipe(selSwIzq, 'wms:red_vial');
+  poblarSelectSwipe(selSwDer, 'wms:curso_de_agua_hid');
+
+  let swipeActivo = false;
+  let swipePct = 0.5;
+  let swipeLeftLayer = null;
+  let swipeRightLayer = null;
+  let swipeSavedVis = null;
+
+  function crearCapaSwipe(val, lado) {
+    let layer;
+    if (val.startsWith('base:') && SWIPE_BASES[val]) {
+      layer = new ol.layer.Tile({ source: SWIPE_BASES[val].crear(), zIndex: lado === 'izq' ? 980 : 981 });
+    } else {
+      const id = val.replace(/^wms:/, '');
+      layer = new ol.layer.Image({
+        zIndex: lado === 'izq' ? 982 : 983,
+        source: new ol.source.ImageWMS({
+          url: WMS,
+          params: { LAYERS: `${WS}:${id}`, TILED: false, FORMAT: 'image/png', TRANSPARENT: true },
+          ratio: 1.2,
+          serverType: 'geoserver',
+          crossOrigin: 'anonymous',
+        }),
+      });
+    }
+    layer.on('prerender', (ev) => {
+      const ctx = ev.context;
+      if (!ctx) return;
+      const w = ctx.canvas.width;
+      const h = ctx.canvas.height;
+      const xSplit = Math.round(w * swipePct);
+      ctx.save();
+      ctx.beginPath();
+      if (lado === 'izq') ctx.rect(0, 0, xSplit, h);
+      else ctx.rect(xSplit, 0, w - xSplit, h);
+      ctx.clip();
+    });
+    layer.on('postrender', (ev) => {
+      if (ev.context) ev.context.restore();
+    });
+    return layer;
+  }
+
+  function tituloSwipe(val) {
+    if (SWIPE_BASES[val]) return SWIPE_BASES[val].titulo;
+    const id = val.replace(/^wms:/, '');
+    return (CAPA_POR_ID[id] && CAPA_POR_ID[id].titulo) || id;
+  }
+
+  function aplicarAislamientoSwipe(aislar) {
+    if (aislar) {
+      if (!swipeSavedVis) {
+        swipeSavedVis = {};
+        CAPAS.forEach((c) => { swipeSavedVis[c.id] = capas[c.id].getVisible(); });
+      }
+      CAPAS.forEach((c) => capas[c.id].setVisible(false));
+    } else if (swipeSavedVis) {
+      CAPAS.forEach((c) => {
+        if (typeof swipeSavedVis[c.id] === 'boolean') capas[c.id].setVisible(swipeSavedVis[c.id]);
+      });
+      swipeSavedVis = null;
+    }
+  }
+
+  function reconstruirCapasSwipe() {
+    if (swipeLeftLayer) { map.removeLayer(swipeLeftLayer); swipeLeftLayer = null; }
+    if (swipeRightLayer) { map.removeLayer(swipeRightLayer); swipeRightLayer = null; }
+    if (!swipeActivo) return;
+    const vIzq = (selSwIzq && selSwIzq.value) || 'wms:red_vial';
+    const vDer = (selSwDer && selSwDer.value) || 'wms:curso_de_agua_hid';
+    swipeLeftLayer = crearCapaSwipe(vIzq, 'izq');
+    swipeRightLayer = crearCapaSwipe(vDer, 'der');
+    map.addLayer(swipeLeftLayer);
+    map.addLayer(swipeRightLayer);
+    if (tagSwIzq) tagSwIzq.textContent = `◀ ${tituloSwipe(vIzq)}`;
+    if (tagSwDer) tagSwDer.textContent = `${tituloSwipe(vDer)} ▶`;
+    aplicarAislamientoSwipe(!!(chkSwAislar && chkSwAislar.checked));
+    map.render();
+  }
+
+  function setPosicionSwipe(pct) {
+    swipePct = Math.max(0.02, Math.min(0.98, pct));
+    const p100 = Math.round(swipePct * 100);
+    if (swipeDivider) swipeDivider.style.left = `${swipePct * 100}%`;
+    if (inpSwRange) inpSwRange.value = String(p100);
+    map.render();
+  }
+
+  function toggleSwipe(activarOn) {
+    const next = typeof activarOn === 'boolean' ? activarOn : !swipeActivo;
+    swipeActivo = next;
+    document.body.classList.toggle('swipe-activo', next);
+    if (btnSwipe) btnSwipe.classList.toggle('on', next);
+    if (swipeBar) swipeBar.classList.toggle('oculto', !next);
+    if (swipeDivider) swipeDivider.classList.toggle('oculto', !next);
+    if (next) {
+      setPosicionSwipe(0.5);
+      reconstruirCapasSwipe();
+      msg('Comparador visual activo: arrastrá la manija central o elegí las 2 capas');
+    } else {
+      if (swipeLeftLayer) { map.removeLayer(swipeLeftLayer); swipeLeftLayer = null; }
+      if (swipeRightLayer) { map.removeLayer(swipeRightLayer); swipeRightLayer = null; }
+      aplicarAislamientoSwipe(false);
+      map.render();
+      msg('Saliste del comparador de capas');
+    }
+  }
+
+  btnSwipe?.addEventListener('click', () => toggleSwipe());
+  $('#swipe-cerrar')?.addEventListener('click', () => toggleSwipe(false));
+  selSwIzq?.addEventListener('change', reconstruirCapasSwipe);
+  selSwDer?.addEventListener('change', reconstruirCapasSwipe);
+  chkSwAislar?.addEventListener('change', () => { if (swipeActivo) aplicarAislamientoSwipe(chkSwAislar.checked); });
+  $('#swipe-swap')?.addEventListener('click', () => {
+    if (!selSwIzq || !selSwDer) return;
+    const tmp = selSwIzq.value;
+    selSwIzq.value = selSwDer.value;
+    selSwDer.value = tmp;
+    reconstruirCapasSwipe();
+  });
+  inpSwRange?.addEventListener('input', () => setPosicionSwipe(Number(inpSwRange.value) / 100));
+
+  if (swipeHandle) {
+    let arrastrando = false;
+    swipeHandle.addEventListener('pointerdown', (e) => {
+      arrastrando = true;
+      swipeHandle.setPointerCapture?.(e.pointerId);
+      e.preventDefault();
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!arrastrando || !swipeActivo) return;
+      const rect = map.getTargetElement().getBoundingClientRect();
+      if (rect.width > 0) setPosicionSwipe((e.clientX - rect.left) / rect.width);
+    });
+    window.addEventListener('pointerup', () => { arrastrando = false; });
+  }
+
   // Exponer funciones v3 en window.__tpi
   Object.assign(T, {
     setMapaLimpio,
@@ -1338,6 +1514,8 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     exportarTablaCapa,
     enfocarElementoSeleccionado,
     enfocarTodosSeleccionados,
+    toggleSwipe,
+    setPosicionSwipe,
     onCapasChange: renderLeyendasActivas,
   });
 })();

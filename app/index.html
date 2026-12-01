@@ -71,6 +71,10 @@
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         <span>Agregar</span>
       </button>
+      <button type="button" id="btn-swipe-tool" title="Comparar visualmente dos capas con deslizador (cortina)">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="2" x2="12" y2="22"/><polyline points="8 10 6 12 8 14"/><polyline points="16 10 18 12 16 14"/></svg>
+        <span>Comparar</span>
+      </button>
       <button type="button" id="limpiar" title="Limpiar selección y mediciones">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
         <span>Limpiar</span>
@@ -460,6 +464,24 @@
       <button type="button" id="sp-cerrar" title="Cerrar tarjeta" aria-label="Cerrar">×</button>
     </div>
     <div id="sp-body"></div>
+  </div>
+
+  <!-- Comparador visual de capas (Swipe Slider) -->
+  <div id="swipe-bar" class="oculto" role="region" aria-label="Comparador visual de capas">
+    <span class="sw-lbl">Izq:</span>
+    <select id="swipe-izq" aria-label="Capa izquierda"></select>
+    <button type="button" id="swipe-swap" title="Intercambiar capas izquierda y derecha">⇄</button>
+    <span class="sw-lbl">Der:</span>
+    <select id="swipe-der" aria-label="Capa derecha"></select>
+    <label class="sw-chk" title="Ocultar temporalmente el resto de capas mientras comparás"><input type="checkbox" id="swipe-aislar" checked> Aislar</label>
+    <input type="range" id="swipe-range" min="0" max="100" step="1" value="50" aria-label="Posición del comparador">
+    <button type="button" id="swipe-cerrar" title="Salir del comparador">Salir</button>
+  </div>
+  <div id="swipe-divider" class="oculto" style="left:50%" aria-hidden="true">
+    <div class="sw-line"></div>
+    <div id="swipe-handle" class="sw-handle" title="Arrastrá horizontalmente para comparar">◀ ▶</div>
+    <span id="swipe-tag-izq" class="sw-tag izq">Izquierda</span>
+    <span id="swipe-tag-der" class="sw-tag der">Derecha</span>
   </div>
 </div>
 
