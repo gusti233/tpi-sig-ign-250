@@ -140,6 +140,10 @@
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
       </button>
 
+      <button type="button" id="btn-toggle-legend" class="icon-btn on" title="Mostrar u ocultar panel de leyendas activas" aria-label="Leyendas activas">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><rect x="3" y="4.5" width="3" height="3" rx=".5"/><rect x="3" y="10.5" width="3" height="3" rx=".5"/><rect x="3" y="16.5" width="3" height="3" rx=".5"/></svg>
+      </button>
+
       <button type="button" id="btn-clean-ui" class="icon-btn" title="Ocultar todos los menús para ver el 100% del mapa" aria-label="Modo mapa limpio">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
       </button>
@@ -196,6 +200,7 @@
           </div>
           <div id="capas-activas-bar" class="activas-chips" aria-label="Capas actualmente visibles"></div>
         </div>
+        <div id="legend-panel-slot"></div>
         <div class="sub-tabs" role="tablist" aria-label="Vista de capas">
           <button type="button" class="sub-tab on" data-capas-sub="temas">Por tema</button>
           <button type="button" class="sub-tab" data-capas-sub="orden">Superposición</button>
@@ -397,7 +402,14 @@
 
       <!-- Pestaña 5: Resultados -->
       <section class="tab-pane" data-pane="resultados" id="resultados">
-        <h2>Resultados de consulta</h2>
+        <div class="pane-head">
+          <h2>Resultados de consulta</h2>
+          <div id="res-export-bar" class="res-exp-btns">
+            <button type="button" id="btn-res-fit" title="Enfocar selección en el mapa">Ver en mapa</button>
+            <button type="button" id="btn-res-csv" title="Exportar selección a CSV">CSV</button>
+            <button type="button" id="btn-res-geojson" title="Exportar selección a GeoJSON">GeoJSON</button>
+          </div>
+        </div>
         <label class="campo-consulta">Capa a consultar
           <select id="capa-consulta"></select>
         </label>
@@ -413,6 +425,42 @@
     <span id="coord">—</span>
     <span id="msg"></span>
   </footer>
+
+  <!-- Widget flotante de Leyendas activas (minimizable y acoplable al panel) -->
+  <section id="legend-dock" aria-label="Leyendas activas">
+    <div class="leg-head">
+      <strong id="leg-titulo">Leyendas activas (0)</strong>
+      <div class="leg-acts">
+        <button type="button" id="btn-leg-dock" title="Adjuntar al panel lateral / Flotar sobre el mapa">Adjuntar</button>
+        <button type="button" id="btn-leg-min" title="Minimizar o expandir leyendas" aria-expanded="true">−</button>
+      </div>
+    </div>
+    <div id="leg-body"></div>
+  </section>
+
+  <!-- Barra visual de elementos seleccionados en el mapa -->
+  <div id="sel-visual-bar" class="oculto" role="region" aria-label="Elementos seleccionados en el mapa">
+    <span class="sel-dot" aria-hidden="true"></span>
+    <strong id="sel-vis-cnt">0 seleccionados</strong>
+    <div class="sel-nav">
+      <button type="button" id="sel-prev" title="Elemento seleccionado anterior">◀</button>
+      <span id="sel-idx">—</span>
+      <button type="button" id="sel-next" title="Siguiente elemento seleccionado">▶</button>
+    </div>
+    <button type="button" id="sel-fit" title="Acercar para ver todos los elementos seleccionados">Enfocar</button>
+    <button type="button" id="sel-exp-csv" title="Exportar selección a CSV">CSV</button>
+    <button type="button" id="sel-exp-json" title="Exportar selección a GeoJSON">GeoJSON</button>
+    <button type="button" id="sel-clear-btn" title="Limpiar selección" aria-label="Limpiar selección">×</button>
+  </div>
+
+  <!-- Popup visual anclado sobre el elemento seleccionado -->
+  <div id="sel-popup" class="oculto" role="dialog" aria-label="Elemento seleccionado">
+    <div class="sp-head">
+      <strong id="sp-titulo">—</strong>
+      <button type="button" id="sp-cerrar" title="Cerrar tarjeta" aria-label="Cerrar">×</button>
+    </div>
+    <div id="sp-body"></div>
+  </div>
 </div>
 
 <!-- Lámina de impresión / exportación PDF (visible al imprimir o previsualizar) -->
@@ -437,6 +485,38 @@
       <button type="button" id="rep-imprimir" class="on">Imprimir / Guardar PDF</button>
     </div>
   </form>
+</dialog>
+
+<!-- Diálogo de Tabla SQL de entidades por capa + Exportación de datos -->
+<dialog id="dlg-tabla">
+  <div class="tbl-modal">
+    <div class="tbl-head">
+      <div>
+        <h3 id="tbl-titulo">Tabla SQL de entidades</h3>
+        <small id="tbl-meta">PostGIS · WFS</small>
+      </div>
+      <div class="tbl-head-acts">
+        <button type="button" id="tbl-exp-csv" title="Descargar datos en CSV (UTF-8 para Excel)">Exportar CSV</button>
+        <button type="button" id="tbl-exp-geojson" class="on" title="Descargar geometrías y atributos en GeoJSON">Exportar GeoJSON</button>
+        <button type="button" id="tbl-cerrar" title="Cerrar tabla" aria-label="Cerrar tabla">×</button>
+      </div>
+    </div>
+    <div class="tbl-tools">
+      <input type="search" id="tbl-filtro" placeholder="Filtrar filas cargadas por texto…" aria-label="Filtrar filas">
+      <label class="tbl-chk"><input type="checkbox" id="tbl-solo-bbox"> Solo en vista actual</label>
+      <label class="tbl-chk"><input type="checkbox" id="tbl-todas-cols"> Todas las columnas</label>
+    </div>
+    <div id="tbl-wrap" class="tbl-wrap">
+      <p class="hint">Cargando entidades desde PostGIS…</p>
+    </div>
+    <div class="tbl-foot">
+      <span id="tbl-rango">—</span>
+      <div class="tbl-pag">
+        <button type="button" id="tbl-prev" disabled>◀ Anterior</button>
+        <button type="button" id="tbl-next" disabled>Siguiente ▶</button>
+      </div>
+    </div>
+  </div>
 </dialog>
 
 <dialog id="dlg">

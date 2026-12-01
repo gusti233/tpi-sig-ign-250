@@ -126,6 +126,7 @@
       if (capas[id]) capas[id].setZIndex(idx + 1);
     });
     if (typeof renderCapasActivas === 'function') renderCapasActivas();
+    if (window.__tpi && window.__tpi.onCapasChange) window.__tpi.onCapasChange();
   }
   const sel = new ol.source.Vector();
   const selLayer = new ol.layer.Vector({
@@ -397,6 +398,7 @@
     const resEl = $('#capas-resumen');
     if (resEl) resEl.textContent = `${totalActivas} activas`;
     renderCapasActivas();
+    if (window.__tpi && window.__tpi.onCapasChange) window.__tpi.onCapasChange();
   }
   function setVisibilidadCapas(modo) {
     CAPAS.forEach((c) => {
@@ -445,6 +447,7 @@
       li.dataset.busq = norm(`${c.titulo} ${c.id} ${t.titulo}`);
       li.innerHTML = `<div class="fila"><input type="checkbox" id="c-${c.id}" ${c.on ? 'checked' : ''}>
         <label for="c-${c.id}">${esc(c.titulo)}</label>
+        <button type="button" class="tabb" title="Ver tabla SQL de entidades y exportar">Tabla</button>
         <button type="button" class="verb" title="Ver elementos visibles en el mapa">Ver</button>
         <button type="button" class="opb" title="Ajustar opacidad de la capa">100%</button>
         <button type="button" class="leyb" title="Mostrar la leyenda">Leyenda</button></div>
@@ -454,6 +457,9 @@
       li.querySelector('input[type="checkbox"]').addEventListener('change', (e) => {
         capas[c.id].setVisible(e.target.checked);
         actualizarContadores();
+      });
+      li.querySelector('.tabb').addEventListener('click', () => {
+        if (window.__tpi && window.__tpi.abrirTablaCapa) window.__tpi.abrirTablaCapa(c.id);
       });
       li.querySelector('.verb').addEventListener('click', () => verElementosVisibles(c.id));
       const opBtn = li.querySelector('.opb');
@@ -1386,7 +1392,7 @@
 
   activar('nav');
   window.__tpi = {
-    map, view, capas, base, sel, CAPAS, TEMAS, CAPA_POR_ID,
+    map, view, capas, base, sel, CAPAS, TEMAS, CAPA_POR_ID, OCULTAR,
     GS, WMS, OWS, WS,
     msg, esc, norm, formatear, urlLeyenda,
     setBaseMap, setTheme, setTab, setSubAnalisis, togglePanel,

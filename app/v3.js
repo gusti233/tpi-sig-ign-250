@@ -921,6 +921,411 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     b.addEventListener('click', () => enviarPreguntaMapa(b.dataset.prompt));
   });
 
+  // =========================================================================
+  // 7. EXPORTACIÓN DE DATOS (CSV CON BOM UTF-8 Y GEOJSON)
+  // =========================================================================
+  function descargarArchivo(nombre, contenido, mime) {
+    const blob = new Blob([contenido], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nombre;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function featuresACsv(feats, todasCols = false) {
+    if (!feats.length) return '';
+    const colsSet = new Set();
+    const ocultar = T.OCULTAR || /^$/;
+    feats.forEach((f) => {
+      const p = f.getProperties();
+      Object.keys(p).forEach((k) => {
+        if (k === f.getGeometryName()) return;
+        if (!todasCols && ocultar.test(k)) return;
+        colsSet.add(k);
+      });
+    });
+    const cols = [...colsSet];
+    const escCsv = (v) => {
+      const s = v == null ? '' : String(v);
+      return /[",;\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lineas = [cols.concat(['lon', 'lat']).map(escCsv).join(',')];
+    feats.forEach((f) => {
+      const p = f.getProperties();
+      let lon = '', lat = '';
+      if (f.getGeometry()) {
+        const ext = f.getGeometry().getExtent();
+        if (!ol.extent.isEmpty(ext)) {
+          const c = ol.proj.toLonLat(ol.extent.getCenter(ext));
+          lon = c[0].toFixed(6);
+          lat = c[1].toFixed(6);
+        }
+      }
+      lineas.push(cols.map((k) => escCsv(p[k])).concat([lon, lat]).join(','));
+    });
+    return '\uFEFF' + lineas.join('\r\n');
+  }
+
+  function featuresAGeoJson(feats) {
+    const fmt = new ol.format.GeoJSON();
+    return fmt.writeFeatures(feats, {
+      dataProjection: 'EPSG:4326',
+      featureProjection: view.getProjection(),
+      decimals: 6,
+    });
+  }
+
+  function exportarSeleccion(formato) {
+    const feats = sel.getFeatures();
+    if (!feats.length) {
+      msg('No hay elementos seleccionados para exportar');
+      return;
+    }
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (formato === 'csv') {
+      descargarArchivo(`seleccion_sig_${stamp}.csv`, featuresACsv(feats, false), 'text/csv;charset=utf-8');
+      msg(`Exportados ${feats.length} elemento(s) a CSV`);
+    } else {
+      descargarArchivo(`seleccion_sig_${stamp}.geojson`, featuresAGeoJson(feats), 'application/geo+json;charset=utf-8');
+      msg(`Exportados ${feats.length} elemento(s) a GeoJSON`);
+    }
+  }
+
+  // =========================================================================
+  // 8. VISOR DE TABLA SQL DE ENTIDADES POR CAPA + EXPORTACIÓN
+  // =========================================================================
+  const dlgTabla = $('#dlg-tabla');
+  const tblWrap = $('#tbl-wrap');
+  const tblFiltro = $('#tbl-filtro');
+  const tblSoloBbox = $('#tbl-solo-bbox');
+  const tblTodasCols = $('#tbl-todas-cols');
+  const TABLA_PAGE = 50;
+  let tblEstado = { id: null, start: 0, total: 0, feats: [] };
+
+  function esquemaDeCapa(id) {
+    return (id === 'r11_chaco' || id === 'r11_buffers' || id === 'r11_linea') ? 'analisis' : 'ign';
+  }
+
+  function urlWfsTabla(id, start, count, soloBbox) {
+    let u = `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:${id}&count=${count}&startIndex=${start}&outputFormat=application/json&srsName=EPSG:4326`;
+    if (soloBbox) {
+      const [x1, y1, x2, y2] = ol.proj.transformExtent(view.calculateExtent(map.getSize()), view.getProjection(), 'EPSG:4326');
+      u += `&cql_filter=${encodeURIComponent(`BBOX(geom,${x1.toFixed(5)},${y1.toFixed(5)},${x2.toFixed(5)},${y2.toFixed(5)},'EPSG:4326')`)}`;
+    }
+    return u;
+  }
+
+  function renderTablaSql() {
+    if (!tblWrap) return;
+    const q = norm(tblFiltro ? tblFiltro.value.trim() : '');
+    const todas = !!(tblTodasCols && tblTodasCols.checked);
+    const ocultar = T.OCULTAR || /^$/;
+    const feats = tblEstado.feats.filter((f) => {
+      if (!q) return true;
+      const p = f.getProperties();
+      return Object.keys(p).some((k) => k !== f.getGeometryName() && norm(p[k]).includes(q));
+    });
+    if (!feats.length) {
+      tblWrap.innerHTML = '<p class="hint" style="padding:14px">Sin entidades para mostrar con el filtro actual.</p>';
+      return;
+    }
+    const colsSet = new Set();
+    feats.forEach((f) => {
+      const p = f.getProperties();
+      Object.keys(p).forEach((k) => {
+        if (k === f.getGeometryName()) return;
+        if (!todas && ocultar.test(k)) return;
+        if (p[k] !== null && p[k] !== '') colsSet.add(k);
+      });
+    });
+    let cols = [...colsSet];
+    if (!cols.length) {
+      Object.keys(feats[0].getProperties()).forEach((k) => { if (k !== feats[0].getGeometryName()) cols.push(k); });
+    }
+    if (!todas && cols.length > 10) cols = cols.slice(0, 10);
+
+    const thead = `<tr><th>Mapa</th>${cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>`;
+    const tbody = feats.map((f, i) => {
+      const p = f.getProperties();
+      return `<tr data-ridx="${i}"><td><button type="button" class="btn-ir-row">Ver</button></td>${cols.map((c) => `<td title="${esc(p[c] ?? '')}">${esc(p[c] ?? '')}</td>`).join('')}</tr>`;
+    }).join('');
+    tblWrap.innerHTML = `<table class="sql-table"><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
+    tblWrap.querySelectorAll('tbody tr').forEach((tr) => {
+      tr.addEventListener('click', () => {
+        const f = feats[Number(tr.dataset.ridx)];
+        if (!f) return;
+        sel.clear();
+        sel.addFeature(f);
+        if (dlgTabla) dlgTabla.close();
+        enfocarElementoSeleccionado(0);
+      });
+    });
+  }
+
+  async function cargarPaginaTabla(id, start) {
+    const c = CAPA_POR_ID[id];
+    if (!c) return;
+    tblEstado.id = id;
+    tblEstado.start = Math.max(0, start);
+    const soloBbox = !!(tblSoloBbox && tblSoloBbox.checked);
+    if ($('#tbl-titulo')) $('#tbl-titulo').textContent = `Tabla SQL: ${c.titulo}`;
+    if ($('#tbl-meta')) $('#tbl-meta').textContent = `PostGIS ${esquemaDeCapa(id)}.${id} · cargando…`;
+    if (tblWrap) tblWrap.innerHTML = '<p class="hint" style="padding:14px">Consultando tabla SQL vía WFS…</p>';
+    try {
+      const j = await (await fetch(urlWfsTabla(id, tblEstado.start, TABLA_PAGE, soloBbox))).json();
+      const feats = new ol.format.GeoJSON().readFeatures(j, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() });
+      tblEstado.feats = feats;
+      tblEstado.total = Number(j.numberMatched ?? feats.length);
+      const desde = feats.length ? tblEstado.start + 1 : 0;
+      const hasta = tblEstado.start + feats.length;
+      if ($('#tbl-meta')) {
+        $('#tbl-meta').textContent = `Tabla PostGIS: ${esquemaDeCapa(id)}.${id} · ${tblEstado.total.toLocaleString('es-AR')} entidad(es)${soloBbox ? ' en vista actual' : ''}`;
+      }
+      if ($('#tbl-rango')) $('#tbl-rango').textContent = feats.length ? `Mostrando ${desde}–${hasta} de ${tblEstado.total.toLocaleString('es-AR')}` : '0 registros';
+      if ($('#tbl-prev')) $('#tbl-prev').disabled = tblEstado.start <= 0;
+      if ($('#tbl-next')) $('#tbl-next').disabled = hasta >= tblEstado.total;
+      renderTablaSql();
+    } catch (err) {
+      if (tblWrap) tblWrap.innerHTML = '<p class="hint" style="padding:14px">Error al cargar la tabla SQL.</p>';
+      console.error(err);
+    }
+  }
+
+  async function abrirTablaCapa(id) {
+    if (!dlgTabla || !CAPA_POR_ID[id]) return;
+    if (tblFiltro) tblFiltro.value = '';
+    if (!dlgTabla.open) dlgTabla.showModal();
+    await cargarPaginaTabla(id, 0);
+  }
+
+  async function exportarTablaCapa(formato) {
+    if (!tblEstado.id) return;
+    const id = tblEstado.id;
+    const soloBbox = !!(tblSoloBbox && tblSoloBbox.checked);
+    const todas = !!(tblTodasCols && tblTodasCols.checked);
+    msg(`Exportando ${id} (${formato.toUpperCase()})…`);
+    try {
+      const j = await (await fetch(urlWfsTabla(id, 0, 2000, soloBbox))).json();
+      const feats = new ol.format.GeoJSON().readFeatures(j, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() });
+      if (!feats.length) { msg('Sin datos para exportar'); return; }
+      const suf = soloBbox ? '_vista' : '';
+      if (formato === 'csv') {
+        descargarArchivo(`${id}${suf}.csv`, featuresACsv(feats, todas), 'text/csv;charset=utf-8');
+      } else {
+        descargarArchivo(`${id}${suf}.geojson`, featuresAGeoJson(feats), 'application/geo+json;charset=utf-8');
+      }
+      msg(`Exportadas ${feats.length} entidad(es) de ${id} a ${formato.toUpperCase()}`);
+    } catch (err) {
+      msg('Error al exportar datos');
+      console.error(err);
+    }
+  }
+
+  $('#tbl-cerrar')?.addEventListener('click', () => dlgTabla && dlgTabla.close());
+  $('#tbl-filtro')?.addEventListener('input', renderTablaSql);
+  $('#tbl-todas-cols')?.addEventListener('change', renderTablaSql);
+  $('#tbl-solo-bbox')?.addEventListener('change', () => { if (tblEstado.id) cargarPaginaTabla(tblEstado.id, 0); });
+  $('#tbl-prev')?.addEventListener('click', () => { if (tblEstado.id) cargarPaginaTabla(tblEstado.id, Math.max(0, tblEstado.start - TABLA_PAGE)); });
+  $('#tbl-next')?.addEventListener('click', () => { if (tblEstado.id) cargarPaginaTabla(tblEstado.id, tblEstado.start + TABLA_PAGE); });
+  $('#tbl-exp-csv')?.addEventListener('click', () => exportarTablaCapa('csv'));
+  $('#tbl-exp-geojson')?.addEventListener('click', () => exportarTablaCapa('geojson'));
+
+  // =========================================================================
+  // 9. PANEL FLOTANTE DE LEYENDAS ACTIVAS (MINIMIZABLE Y ACOPLABLE)
+  // =========================================================================
+  const legendDock = $('#legend-dock');
+  const legBody = $('#leg-body');
+  const legTitulo = $('#leg-titulo');
+  const btnLegMin = $('#btn-leg-min');
+  const btnLegDock = $('#btn-leg-dock');
+  const btnToggleLegend = $('#btn-toggle-legend');
+  const legSlot = $('#legend-panel-slot');
+  const appRoot = $('#app');
+
+  function renderLeyendasActivas() {
+    if (!legBody) return;
+    const orden = T.getOrdenCapas ? T.getOrdenCapas() : CAPAS.map((c) => c.id);
+    const activas = [...orden].reverse().filter((id) => capas[id] && capas[id].getVisible());
+    if (legTitulo) legTitulo.textContent = `Leyendas activas (${activas.length})`;
+    if (!activas.length) {
+      legBody.innerHTML = '<p class="hint" style="margin:0">No hay capas activas.</p>';
+      return;
+    }
+    legBody.innerHTML = activas.map((id) => {
+      const c = CAPA_POR_ID[id];
+      return `<div class="leg-item"><span>${esc(c ? c.titulo : id)}</span><img src="${urlLeyenda(id)}" alt="Leyenda de ${esc(id)}" loading="lazy"></div>`;
+    }).join('');
+  }
+
+  if (btnLegMin && legendDock) {
+    btnLegMin.addEventListener('click', () => {
+      const min = legendDock.classList.toggle('minimizado');
+      btnLegMin.textContent = min ? '+' : '−';
+      btnLegMin.setAttribute('aria-expanded', String(!min));
+    });
+  }
+  if (btnLegDock && legendDock && legSlot && appRoot) {
+    btnLegDock.addEventListener('click', () => {
+      const acoplado = legendDock.classList.toggle('acoplado');
+      if (acoplado) {
+        legSlot.appendChild(legendDock);
+        btnLegDock.textContent = 'Flotar';
+        btnLegDock.title = 'Desacoplar y mostrar flotando sobre el mapa';
+        setTab('capas', true);
+        msg('Leyendas adjuntadas al panel de Capas');
+      } else {
+        appRoot.appendChild(legendDock);
+        btnLegDock.textContent = 'Adjuntar';
+        btnLegDock.title = 'Adjuntar al panel lateral';
+        msg('Leyendas desacopladas sobre el mapa');
+      }
+    });
+  }
+  if (btnToggleLegend && legendDock) {
+    btnToggleLegend.addEventListener('click', () => {
+      const oculto = legendDock.classList.toggle('oculto');
+      btnToggleLegend.classList.toggle('on', !oculto);
+    });
+  }
+  view.on('change:resolution', () => {
+    if (legendDock && !legendDock.classList.contains('oculto') && !legendDock.classList.contains('minimizado')) {
+      renderLeyendasActivas();
+    }
+  });
+  renderLeyendasActivas();
+
+  // =========================================================================
+  // 10. VISOR VISUAL DE ELEMENTOS SELECCIONADOS + POPUP EN EL MAPA
+  // =========================================================================
+  const focusSrc = new ol.source.Vector();
+  const focusLayer = new ol.layer.Vector({
+    source: focusSrc,
+    zIndex: 1005,
+    style: new ol.style.Style({
+      stroke: new ol.style.Stroke({ color: '#ef4444', width: 5 }),
+      fill: new ol.style.Fill({ color: 'rgba(239,68,68,.22)' }),
+      image: new ol.style.Circle({
+        radius: 11,
+        fill: new ol.style.Fill({ color: 'rgba(239,68,68,.38)' }),
+        stroke: new ol.style.Stroke({ color: '#ef4444', width: 3.5 }),
+      }),
+    }),
+  });
+  map.addLayer(focusLayer);
+
+  const selBar = $('#sel-visual-bar');
+  const selPopupEl = $('#sel-popup');
+  const selOverlay = new ol.Overlay({
+    element: selPopupEl,
+    offset: [0, -14],
+    positioning: 'bottom-center',
+    autoPan: { animation: { duration: 220 } },
+  });
+  map.addOverlay(selOverlay);
+
+  let selIdxActual = -1;
+  let selSyncTimer = null;
+
+  function cerrarPopupSeleccion() {
+    focusSrc.clear();
+    if (selPopupEl) selPopupEl.classList.add('oculto');
+    selOverlay.setPosition(undefined);
+  }
+
+  function actualizarBarraSeleccion() {
+    const feats = sel.getFeatures();
+    const n = feats.length;
+    if (selBar) selBar.classList.toggle('oculto', n === 0);
+    if ($('#sel-vis-cnt')) $('#sel-vis-cnt').textContent = `${n} seleccionado${n === 1 ? '' : 's'}`;
+    if (n === 0) {
+      selIdxActual = -1;
+      if ($('#sel-idx')) $('#sel-idx').textContent = '—';
+      cerrarPopupSeleccion();
+      return;
+    }
+    if (selIdxActual >= n) selIdxActual = 0;
+    if ($('#sel-idx')) $('#sel-idx').textContent = selIdxActual >= 0 ? `${selIdxActual + 1} / ${n}` : `— / ${n}`;
+  }
+
+  function mostrarPopupDeFeature(f) {
+    if (!f || !selPopupEl) return;
+    focusSrc.clear();
+    focusSrc.addFeature(f.clone());
+    const p = f.getProperties();
+    const ocultar = T.OCULTAR || /^$/;
+    const titulo = p.nombre || p.nro_ruta || p.provincia || p.franja || p.categoria || p.capa || 'Elemento seleccionado';
+    if ($('#sp-titulo')) $('#sp-titulo').textContent = String(titulo);
+    const filas = Object.keys(p)
+      .filter((k) => k !== f.getGeometryName() && !ocultar.test(k) && p[k] !== null && p[k] !== '')
+      .slice(0, 8)
+      .map((k) => `<tr><td>${esc(k)}</td><td>${esc(p[k])}</td></tr>`)
+      .join('');
+    if ($('#sp-body')) $('#sp-body').innerHTML = filas ? `<table>${filas}</table>` : '<p class="hint">Sin atributos adicionales.</p>';
+    const geom = f.getGeometry();
+    if (geom) {
+      const ext = geom.getExtent();
+      if (!ol.extent.isEmpty(ext)) {
+        const centro = ol.extent.getCenter(ext);
+        selPopupEl.classList.remove('oculto');
+        selOverlay.setPosition(centro);
+        view.fit(ext, { maxZoom: 14, padding: [70, 70, 70, 70], duration: 300 });
+      }
+    }
+  }
+
+  function enfocarElementoSeleccionado(idx) {
+    const feats = sel.getFeatures();
+    if (!feats.length) return;
+    selIdxActual = ((idx % feats.length) + feats.length) % feats.length;
+    if ($('#sel-idx')) $('#sel-idx').textContent = `${selIdxActual + 1} / ${feats.length}`;
+    mostrarPopupDeFeature(feats[selIdxActual]);
+  }
+
+  function enfocarTodosSeleccionados() {
+    const feats = sel.getFeatures();
+    if (!feats.length) { msg('No hay elementos seleccionados'); return; }
+    const ext = sel.getExtent();
+    if (!ol.extent.isEmpty(ext)) view.fit(ext, { maxZoom: 13, padding: [60, 60, 60, 60], duration: 320 });
+    msg(`Enfocando ${feats.length} elemento(s) seleccionado(s)`);
+  }
+
+  function programarSyncSeleccion() {
+    clearTimeout(selSyncTimer);
+    selSyncTimer = setTimeout(actualizarBarraSeleccion, 30);
+  }
+  sel.on('addfeature', programarSyncSeleccion);
+  sel.on('removefeature', programarSyncSeleccion);
+  sel.on('clear', () => { selIdxActual = -1; actualizarBarraSeleccion(); });
+
+  $('#sel-prev')?.addEventListener('click', () => enfocarElementoSeleccionado(selIdxActual <= 0 ? sel.getFeatures().length - 1 : selIdxActual - 1));
+  $('#sel-next')?.addEventListener('click', () => enfocarElementoSeleccionado(selIdxActual < 0 ? 0 : selIdxActual + 1));
+  $('#sel-fit')?.addEventListener('click', enfocarTodosSeleccionados);
+  $('#sel-exp-csv')?.addEventListener('click', () => exportarSeleccion('csv'));
+  $('#sel-exp-json')?.addEventListener('click', () => exportarSeleccion('geojson'));
+  $('#sel-clear-btn')?.addEventListener('click', () => { sel.clear(); cerrarPopupSeleccion(); msg('Selección limpiada'); });
+  $('#sp-cerrar')?.addEventListener('click', cerrarPopupSeleccion);
+  $('#btn-res-fit')?.addEventListener('click', enfocarTodosSeleccionados);
+  $('#btn-res-csv')?.addEventListener('click', () => exportarSeleccion('csv'));
+  $('#btn-res-geojson')?.addEventListener('click', () => exportarSeleccion('geojson'));
+
+  // Clic directo sobre un elemento resaltado en el mapa (en modo navegar) abre su popup visual
+  map.on('singleclick', (ev) => {
+    if (esperandoPinInfra) return;
+    const navOn = document.querySelector('#tools button[data-tool="nav"]')?.classList.contains('on');
+    if (!navOn) return;
+    const hit = map.forEachFeatureAtPixel(ev.pixel, (f, l) => (l && l.getSource && l.getSource() === sel ? f : null), { hitTolerance: 6 });
+    if (hit) {
+      const idx = sel.getFeatures().indexOf(hit);
+      if (idx >= 0) selIdxActual = idx;
+      actualizarBarraSeleccion();
+      mostrarPopupDeFeature(hit);
+    }
+  });
+
   // Exponer funciones v3 en window.__tpi
   Object.assign(T, {
     setMapaLimpio,
@@ -928,5 +1333,11 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     calcularImpactoInfra,
     enviarPreguntaMapa,
     construirLaminaReporte,
+    abrirTablaCapa,
+    exportarSeleccion,
+    exportarTablaCapa,
+    enfocarElementoSeleccionado,
+    enfocarTodosSeleccionados,
+    onCapasChange: renderLeyendasActivas,
   });
 })();
