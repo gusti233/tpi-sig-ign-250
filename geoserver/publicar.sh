@@ -204,6 +204,102 @@ pub_vista analisis recorrido_hitos '
   </metadata>
 </featureType>'
 
+# Vistas SQL v3: dashboard por localidad, impacto de infraestructura, influencia cruzada y cruce espacial IA
+pub_vista ign estadisticas_localidad '
+<featureType>
+  <name>estadisticas_localidad</name>
+  <nativeName>estadisticas_localidad</nativeName>
+  <title>Estadísticas instantáneas por localidad</title>
+  <srs>EPSG:4326</srs>
+  <enabled>true</enabled>
+  <metadata>
+    <entry key="JDBC_VIRTUAL_TABLE">
+      <virtualTable>
+        <name>estadisticas_localidad</name>
+        <sql>with loc as (select gid, nombre, provincia, departamen, coalesce(canthab,0) as canthab, st_pointonsurface(geom) pt from ign.localidades where gid = %gid%), z as (select loc.*, st_buffer(loc.pt::geography, %radio_km% * 1000, &apos;quad_segs=24&apos;)::geometry g from loc), a as (select z.*, st_area(z.g::geography) area_m2 from z) select a.gid, a.nombre, coalesce(a.provincia,&apos;&apos;) as provincia, coalesce(a.departamen,&apos;&apos;) as departamen, a.canthab, round((a.area_m2/1000000)::numeric, 1) as area_km2, round((coalesce((select sum(st_length(st_intersection(r.geom, a.g)::geography)) from ign.red_vial r where st_intersects(r.geom, a.g)),0)/1000)::numeric, 1) as km_rutas, round((coalesce((select sum(st_length(st_intersection(c.geom, a.g)::geography)) from ign.curso_de_agua_hid c where st_intersects(c.geom, a.g)),0)/1000)::numeric, 1) as km_agua, (select count(*) from ign.edif_educacion e where st_intersects(e.geom, a.g)) as escuelas, (select count(*) from ign.edificio_de_salud_ips s where st_intersects(s.geom, a.g)) as salud, (select count(*) from ign.edificio_de_seguridad_ips g where st_intersects(g.geom, a.g)) as seguridad, (select count(*) from ign.edificio_publico_ips p where st_intersects(p.geom, a.g)) as publicos, (select count(*) from ign.puente_red_vial_puntos b where st_intersects(b.geom, a.g)) as puentes, round((least(100, coalesce((select sum(st_area(st_intersection(e.geom, a.g)::geography)) from ign.espejo_de_agua_hid e where st_intersects(e.geom, a.g)),0) * 100.0 / nullif(a.area_m2,0)))::numeric, 1) as pct_agua, round((least(100, coalesce((select sum(st_area(st_intersection(v.geom, a.g)::geography)) from ign.veg_cultivos v where st_intersects(v.geom, a.g)),0) * 100.0 / nullif(a.area_m2,0)))::numeric, 1) as pct_cultivos, round((least(100, coalesce((select sum(st_area(st_intersection(v.geom, a.g)::geography)) from ign.veg_arborea v where st_intersects(v.geom, a.g)),0) * 100.0 / nullif(a.area_m2,0)))::numeric, 1) as pct_bosque, st_multi(a.g)::geometry(MultiPolygon,4326) as geom from a</sql>
+        <escapeSql>false</escapeSql>
+        <keyColumn>gid</keyColumn>
+        <geometry><name>geom</name><type>MultiPolygon</type><srid>4326</srid></geometry>
+        <parameter><name>gid</name><defaultValue>1</defaultValue><regexpValidator>^[0-9]{1,9}$</regexpValidator></parameter>
+        <parameter><name>radio_km</name><defaultValue>10</defaultValue><regexpValidator>^([1-9]|[1-4][0-9]|50)$</regexpValidator></parameter>
+      </virtualTable>
+    </entry>
+  </metadata>
+</featureType>'
+
+pub_vista ign impacto_infraestructura '
+<featureType>
+  <name>impacto_infraestructura</name>
+  <nativeName>impacto_infraestructura</nativeName>
+  <title>Simulador de impacto de nueva infraestructura</title>
+  <srs>EPSG:4326</srs>
+  <enabled>true</enabled>
+  <metadata>
+    <entry key="JDBC_VIRTUAL_TABLE">
+      <virtualTable>
+        <name>impacto_infraestructura</name>
+        <sql>with pt as (select st_setsrid(st_makepoint(%lon%, %lat%), 4326) g), b as (select pt.g, st_buffer(pt.g::geography, %r1%, &apos;quad_segs=24&apos;)::geometry g1, st_buffer(pt.g::geography, %r2%, &apos;quad_segs=24&apos;)::geometry g2, st_buffer(pt.g::geography, %r3%, &apos;quad_segs=24&apos;)::geometry g3 from pt), dists as (select round((coalesce((select min(st_distance(s.geom::geography, pt.g::geography)) from ign.edificio_de_salud_ips s),0)/1000)::numeric, 1) as salud_dist_km, round((coalesce((select min(st_distance(e.geom::geography, pt.g::geography)) from ign.edif_educacion e),0)/1000)::numeric, 1) as escuela_dist_km from pt), anillos as (select 1 as anillo, %r1%::integer as radio_m, b.g1 as buf, b.g1 as ring from b union all select 2, %r2%::integer, b.g2, st_difference(b.g2, b.g1) from b union all select 3, %r3%::integer, b.g3, st_difference(b.g3, b.g2) from b) select an.anillo, an.radio_m, round((st_area(an.buf::geography)/1000000)::numeric, 1) as area_km2, (select count(*) from ign.localidades l where st_intersects(an.buf, l.geom)) as localidades, (select coalesce(sum(l.canthab),0) from ign.localidades l where st_intersects(an.buf, l.geom)) as poblacion, (select count(*) from ign.edif_educacion e where st_intersects(an.buf, e.geom)) as escuelas, (select count(*) from ign.puente_red_vial_puntos p where st_intersects(an.buf, p.geom)) as puentes, d.salud_dist_km, d.escuela_dist_km, st_multi(an.ring)::geometry(MultiPolygon,4326) as geom from anillos an, dists d order by an.anillo</sql>
+        <escapeSql>false</escapeSql>
+        <keyColumn>anillo</keyColumn>
+        <geometry><name>geom</name><type>MultiPolygon</type><srid>4326</srid></geometry>
+        <parameter><name>lon</name><defaultValue>-58.9867</defaultValue><regexpValidator>^-?[0-9]+(\.[0-9]+)?$</regexpValidator></parameter>
+        <parameter><name>lat</name><defaultValue>-27.4514</defaultValue><regexpValidator>^-?[0-9]+(\.[0-9]+)?$</regexpValidator></parameter>
+        <parameter><name>r1</name><defaultValue>4000</defaultValue><regexpValidator>^[0-9]{2,6}$</regexpValidator></parameter>
+        <parameter><name>r2</name><defaultValue>12000</defaultValue><regexpValidator>^[0-9]{2,6}$</regexpValidator></parameter>
+        <parameter><name>r3</name><defaultValue>25000</defaultValue><regexpValidator>^[0-9]{2,6}$</regexpValidator></parameter>
+      </virtualTable>
+    </entry>
+  </metadata>
+</featureType>'
+
+pub_vista ign influencia_cruzada '
+<featureType>
+  <name>influencia_cruzada</name>
+  <nativeName>influencia_cruzada</nativeName>
+  <title>Selección espacial cruzada por buffer dinámico</title>
+  <srs>EPSG:4326</srs>
+  <enabled>true</enabled>
+  <metadata>
+    <entry key="JDBC_VIRTUAL_TABLE">
+      <virtualTable>
+        <name>influencia_cruzada</name>
+        <sql>with src as (select st_geomfromtext(&apos;%wkt%&apos;, 4326) g), buf as (select src.g, st_buffer(src.g::geography, %radio_m%, &apos;quad_segs=20&apos;)::geometry b from src) select id, categoria, nombre, detalle, dist_m, geom from (select &apos;buf_0&apos; as id, &apos;Buffer&apos; as categoria, U&amp;&apos;\00c1rea de influencia&apos; as nombre, round((st_area(buf.b::geography)/1000000)::numeric, 2)::text || U&amp;&apos; km\00b2&apos; as detalle, 0::numeric as dist_m, buf.b::geometry(Geometry,4326) as geom from buf union all select &apos;loc_&apos;||l.gid, &apos;Localidad&apos;, coalesce(nullif(l.nombre,&apos;&apos;),&apos;Localidad #&apos;||l.gid), coalesce(l.provincia,&apos;&apos;) || case when l.canthab &gt; 0 then &apos; - &apos;||l.canthab||&apos; hab.&apos; else &apos;&apos; end, round(st_distance(l.geom::geography, buf.g::geography)::numeric), st_pointonsurface(l.geom)::geometry(Geometry,4326) from ign.localidades l, buf where st_intersects(l.geom, buf.b) union all select &apos;edu_&apos;||e.gid, U&amp;&apos;Educaci\00f3n&apos;, coalesce(nullif(e.nombre,&apos;&apos;), nullif(e.tipo,&apos;&apos;), &apos;Escuela #&apos;||e.gid), coalesce(e.administra, e.tipo, &apos;&apos;), round(st_distance(e.geom::geography, buf.g::geography)::numeric), st_pointonsurface(e.geom)::geometry(Geometry,4326) from ign.edif_educacion e, buf where st_intersects(e.geom, buf.b) union all select &apos;sal_&apos;||s.gid, &apos;Salud&apos;, coalesce(nullif(s.nombre,&apos;&apos;), nullif(s.tipo,&apos;&apos;), &apos;Salud #&apos;||s.gid), coalesce(s.administra, s.tipo, &apos;&apos;), round(st_distance(s.geom::geography, buf.g::geography)::numeric), st_pointonsurface(s.geom)::geometry(Geometry,4326) from ign.edificio_de_salud_ips s, buf where st_intersects(s.geom, buf.b) union all select &apos;seg_&apos;||g.gid, &apos;Seguridad&apos;, coalesce(nullif(g.nombre,&apos;&apos;), nullif(g.tipo,&apos;&apos;), &apos;Seguridad #&apos;||g.gid), coalesce(g.administra, g.tipo, &apos;&apos;), round(st_distance(g.geom::geography, buf.g::geography)::numeric), st_pointonsurface(g.geom)::geometry(Geometry,4326) from ign.edificio_de_seguridad_ips g, buf where st_intersects(g.geom, buf.b) union all select &apos;pub_&apos;||p.gid, U&amp;&apos;Edificio p\00fablico&apos;, coalesce(nullif(p.nombre,&apos;&apos;), nullif(p.tipo,&apos;&apos;), U&amp;&apos;Edificio p\00fablico #&apos;||p.gid), coalesce(p.administra, p.tipo, &apos;&apos;), round(st_distance(p.geom::geography, buf.g::geography)::numeric), st_pointonsurface(p.geom)::geometry(Geometry,4326) from ign.edificio_publico_ips p, buf where st_intersects(p.geom, buf.b) union all select &apos;pue_&apos;||b.gid, &apos;Puente&apos;, coalesce(nullif(b.nombre,&apos;&apos;), nullif(b.tipo,&apos;&apos;), &apos;Puente #&apos;||b.gid), coalesce(b.material, &apos;&apos;), round(st_distance(b.geom::geography, buf.g::geography)::numeric), st_pointonsurface(b.geom)::geometry(Geometry,4326) from ign.puente_red_vial_puntos b, buf where st_intersects(b.geom, buf.b) union all select &apos;agu_&apos;||c.gid, &apos;Curso de agua&apos;, coalesce(nullif(c.nombre,&apos;&apos;), nullif(c.tipo,&apos;&apos;), &apos;Curso #&apos;||c.gid), coalesce(c.tipo, &apos;&apos;), round(st_distance(c.geom::geography, buf.g::geography)::numeric), st_intersection(c.geom, buf.b)::geometry(Geometry,4326) from ign.curso_de_agua_hid c, buf where st_intersects(c.geom, buf.b)) u order by (categoria = &apos;Buffer&apos;) desc, categoria, dist_m asc limit 160</sql>
+        <escapeSql>false</escapeSql>
+        <keyColumn>id</keyColumn>
+        <geometry><name>geom</name><type>Geometry</type><srid>4326</srid></geometry>
+        <parameter><name>wkt</name><defaultValue>POINT(-58.9867 -27.4514)</defaultValue><regexpValidator>^(POINT|LINESTRING)\([-0-9\. ,]+\)$</regexpValidator></parameter>
+        <parameter><name>radio_m</name><defaultValue>5000</defaultValue><regexpValidator>^[0-9]{2,6}$</regexpValidator></parameter>
+      </virtualTable>
+    </entry>
+  </metadata>
+</featureType>'
+
+pub_vista analisis cruce_espacial '
+<featureType>
+  <name>cruce_espacial</name>
+  <nativeName>cruce_espacial</nativeName>
+  <title>Cruce espacial genérico (Chat IA / Text-to-Spatial)</title>
+  <srs>EPSG:4326</srs>
+  <enabled>true</enabled>
+  <metadata>
+    <entry key="JDBC_VIRTUAL_TABLE">
+      <virtualTable>
+        <name>cruce_espacial</name>
+        <sql>select id, capa, nombre, detalle, dist_m, geom from analisis.fn_cruce_espacial(&apos;%origen%&apos;, &apos;%ref%&apos;, %dist_m%, &apos;%prov%&apos;, %min_hab%, &apos;%loc%&apos;)</sql>
+        <escapeSql>false</escapeSql>
+        <keyColumn>id</keyColumn>
+        <geometry><name>geom</name><type>Point</type><srid>4326</srid></geometry>
+        <parameter><name>origen</name><defaultValue>edif_educacion</defaultValue><regexpValidator>^[a-z_]{3,40}$</regexpValidator></parameter>
+        <parameter><name>ref</name><defaultValue>curso_de_agua_hid</defaultValue><regexpValidator>^[a-z0-9_]{0,40}$</regexpValidator></parameter>
+        <parameter><name>dist_m</name><defaultValue>1000</defaultValue><regexpValidator>^[0-9]{1,6}$</regexpValidator></parameter>
+        <parameter><name>prov</name><defaultValue>Chaco</defaultValue><regexpValidator>^[a-zA-Z0-9 áéíóúüñÁÉÍÓÚÜÑ]{0,40}$</regexpValidator></parameter>
+        <parameter><name>min_hab</name><defaultValue>0</defaultValue><regexpValidator>^[0-9]{1,8}$</regexpValidator></parameter>
+        <parameter><name>loc</name><defaultValue></defaultValue><regexpValidator>^[a-zA-Z0-9 áéíóúüñÁÉÍÓÚÜÑ\.\-]{0,50}$</regexpValidator></parameter>
+      </virtualTable>
+    </entry>
+  </metadata>
+</featureType>'
+
 # WFS transaccional (insertar features desde la app web)
 curl -s $A $J -X PUT $GS/services/wfs/workspaces/tpi/settings -d '{"wfs":{"serviceLevel":"TRANSACTIONAL","enabled":true}}' -o /dev/null -w "wfs-t: %{http_code}\n"
 

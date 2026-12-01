@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SIG IGN 250 — Visor Web v2</title>
+<title>SIG IGN 250 — Visor Web v3</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%276%27 fill=%27%231f4e9c%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="lib/ol.css">
 <link rel="stylesheet" href="style.css">
@@ -20,14 +20,20 @@
     </div>
   </div>
 
-  <!-- Barra superior flotante -->
+  <!-- Botón flotante para restaurar todos los menús en Modo Mapa Limpio -->
+  <button type="button" id="btn-restore-ui" class="oculto" title="Mostrar nuevamente los menús (Esc)">
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+    <span>Mostrar menús</span>
+  </button>
+
+  <!-- Barra superior flotante (colapsable) -->
   <header id="topbar">
     <div class="brand">
       <button type="button" id="btn-panel" class="icon-btn" title="Mostrar u ocultar panel lateral" aria-label="Alternar panel lateral" aria-expanded="true">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
       </button>
       <div class="brand-txt">
-        <h1>SIG IGN 250 <span class="badge-v2">v2</span></h1>
+        <h1>SIG IGN 250 <span class="badge-v2">v3</span></h1>
         <small>Chaco · RN 11 · Grupo 6</small>
       </div>
     </div>
@@ -70,7 +76,18 @@
         <span>Limpiar</span>
       </button>
     </nav>
+
+    <button type="button" id="btn-tools-col" class="icon-btn top-col-btn" title="Colapsar o expandir barra de herramientas" aria-label="Colapsar barra de herramientas" aria-expanded="true">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
   </header>
+
+  <!-- Barra rápida de consulta en lenguaje natural ("Pregunta al mapa...") -->
+  <form id="ia-quick-bar" aria-label="Pregunta al mapa con IA">
+    <svg class="ic ia-spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
+    <input type="search" id="ia-quick-input" placeholder="Pregunta al mapa… ej: Escuelas a menos de 500 m de un río en Chaco" aria-label="Pregunta al mapa">
+    <button type="submit" id="ia-quick-go" class="on">Consultar</button>
+  </form>
 
   <!-- Controles rápidos flotantes a la derecha -->
   <div id="map-controls" aria-label="Controles del mapa">
@@ -119,6 +136,14 @@
         </div>
       </div>
 
+      <button type="button" id="btn-export-pdf" class="icon-btn" title="Exportar mapa y reporte listo para imprimir (PDF)" aria-label="Exportar reporte PDF">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      </button>
+
+      <button type="button" id="btn-clean-ui" class="icon-btn" title="Ocultar todos los menús para ver el 100% del mapa" aria-label="Modo mapa limpio">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+      </button>
+
       <button type="button" id="btn-tema" class="icon-btn" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema claro u oscuro">
         <svg class="ic ic-sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
         <svg class="ic ic-luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
@@ -131,9 +156,9 @@
     </div>
   </div>
 
-  <!-- Panel lateral flotante con pestañas -->
+  <!-- Panel lateral flotante con 5 pestañas -->
   <aside id="panel" aria-label="Panel de control">
-    <div class="panel-tabs" role="tablist">
+    <div class="panel-tabs panel-tabs-5" role="tablist">
       <button type="button" role="tab" data-tab="capas" aria-selected="true" class="tab on">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
         <span>Capas</span>
@@ -145,6 +170,10 @@
       <button type="button" role="tab" data-tab="analisis" aria-selected="false" class="tab">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg>
         <span>Análisis</span>
+      </button>
+      <button type="button" role="tab" data-tab="ia" aria-selected="false" class="tab">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+        <span>Chat IA</span>
       </button>
       <button type="button" role="tab" data-tab="resultados" aria-selected="false" class="tab">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
@@ -194,26 +223,29 @@
         </div>
       </section>
 
-      <!-- Pestaña 2: Buscar y cercanía -->
+      <!-- Pestaña 2: Buscar, cercanía y mini-dashboard por localidad -->
       <section class="tab-pane" data-pane="buscar" id="buscador">
-        <h2>Buscar localidad y cercanía</h2>
+        <h2>Buscar localidad y estadísticas</h2>
         <form id="frm-buscar" class="fila-busq">
           <input type="search" id="buscar-loc" placeholder="Ej: Resistencia, Saenz Pena…" aria-label="Buscar localidad">
           <button type="submit" id="btn-buscar" class="on">Buscar</button>
         </form>
         <div class="fila-cerc">
-          <label for="radio-cerc">Radio cercanía (km)</label>
-          <input type="number" id="radio-cerc" min="1" max="100" step="1" value="15">
+          <label for="radio-cerc">Radio cercanía / dashboard (km)</label>
+          <input type="number" id="radio-cerc" min="1" max="50" step="1" value="10">
         </div>
-        <p class="hint">Buscá una localidad para centrar el mapa, o usá la herramienta <strong>Cercanía</strong> para consultar a distancia real en metros.</p>
+        <p class="hint">Elegí una localidad para centrar el mapa, consultar <strong>Cercanos</strong> o abrir su <strong>Dashboard</strong> espacial en tiempo real.</p>
+        <div id="loc-dashboard" class="oculto"></div>
         <ul id="res-loc"></ul>
       </section>
 
-      <!-- Pestaña 3: Análisis (Simulador + Recorrido) -->
+      <!-- Pestaña 3: Análisis (Obra RN11, Recorrido, Infraestructura, Buffer cruzado) -->
       <section class="tab-pane" data-pane="analisis">
-        <div class="sub-tabs" role="tablist" aria-label="Herramientas de análisis">
-          <button type="button" class="sub-tab on" data-sub="sim">Simulador de obra</button>
-          <button type="button" class="sub-tab" data-sub="rec">Recorrido RN 11</button>
+        <div class="sub-tabs sub-tabs-4" role="tablist" aria-label="Herramientas de análisis">
+          <button type="button" class="sub-tab on" data-sub="sim">Obra RN11</button>
+          <button type="button" class="sub-tab" data-sub="rec">Recorrido</button>
+          <button type="button" class="sub-tab" data-sub="infra">Infraestr.</button>
+          <button type="button" class="sub-tab" data-sub="cruce">Buffer</button>
         </div>
 
         <section id="sim-sec">
@@ -256,9 +288,108 @@
           <div id="rec-aviso" class="hint">Listo para iniciar el recorrido.</div>
           <ul id="rec-log"></ul>
         </section>
+
+        <!-- Simulador de impacto de nueva infraestructura -->
+        <section id="infra-sec" class="oculto">
+          <h2>Impacto de nueva infraestructura</h2>
+          <p class="hint">Plantá una nueva infraestructura en el mapa para calcular anillos de cobertura y población beneficiada en PostGIS.</p>
+          <div class="sim-grid">
+            <label>Tipo
+              <select id="infra-tipo">
+                <option value="hospital">Hospital / Salud</option>
+                <option value="escuela">Escuela</option>
+                <option value="antena">Antena telecom.</option>
+                <option value="parada">Parada / Nodo vial</option>
+              </select>
+            </label>
+            <label>Modo cobertura
+              <select id="infra-modo">
+                <option value="auto" selected>En auto (5/15/30 min)</option>
+                <option value="pie">A pie (5/15/30 min)</option>
+                <option value="radio">Radio amplio (5/15/35 km)</option>
+              </select>
+            </label>
+          </div>
+          <button type="button" id="btn-plantar-infra" class="on sim-go">Plantar en el mapa (clic)</button>
+          <div id="infra-resumen"></div>
+        </section>
+
+        <!-- Selección por influencia (Buffer dinámico cruzado) -->
+        <section id="cruce-sec" class="oculto">
+          <h2>Buffer dinámico (Cruce de capas)</h2>
+          <p class="hint">Dibujá un <strong>punto</strong> o una <strong>línea</strong> y deslizá el radio para ver todos los elementos de otras capas que caen dentro.</p>
+          <div class="rec-btns">
+            <button type="button" id="btn-buf-punto" class="on">Dibujar punto</button>
+            <button type="button" id="btn-buf-linea">Dibujar línea</button>
+          </div>
+          <label class="sim-rad">Radio de influencia: <strong id="buf-radio-val">3,0 km</strong>
+            <input type="range" id="buf-radio" min="500" max="20000" step="500" value="3000">
+          </label>
+          <div id="buf-resumen"></div>
+        </section>
       </section>
 
-      <!-- Pestaña 4: Resultados -->
+      <!-- Pestaña 4: Chat con el mapa (IA Text-to-Spatial) -->
+      <section class="tab-pane" data-pane="ia" id="ia-sec">
+        <div class="pane-head">
+          <h2>Chat espacial (Text-to-Spatial)</h2>
+          <span id="ia-estado-badge" class="pill-cnt">Local</span>
+        </div>
+
+        <details id="ia-config-det" class="tema">
+          <summary><span class="t-nom">Configurar API / Modelo LLM</span><span class="t-cnt" id="ia-prov-tag">Local</span></summary>
+          <div class="ia-cfg-body">
+            <label>Proveedor
+              <select id="ia-proveedor">
+                <option value="local">Local (sin API key · motor espacial)</option>
+                <option value="gemini">Google Gemini API</option>
+                <option value="openai">OpenAI API</option>
+                <option value="custom">Compatible OpenAI (OpenRouter / Groq / Ollama)</option>
+              </select>
+            </label>
+            <label id="ia-modelo-wrap" class="oculto">Modelo / Hash del modelo
+              <input type="text" id="ia-modelo" list="ia-modelos-lista" placeholder="Ej: gemini-2.5-flash, gpt-4o-mini o tu hash">
+              <datalist id="ia-modelos-lista">
+                <option value="gemini-2.5-flash"></option>
+                <option value="gemini-2.0-flash"></option>
+                <option value="gpt-4o-mini"></option>
+                <option value="gpt-4.1-mini"></option>
+                <option value="llama-3.3-70b-versatile"></option>
+              </datalist>
+            </label>
+            <label id="ia-endpoint-wrap" class="oculto">URL Endpoint (chat/completions)
+              <input type="url" id="ia-endpoint" placeholder="https://openrouter.ai/api/v1/chat/completions">
+            </label>
+            <label id="ia-key-wrap" class="oculto">API Key (se guarda solo en este navegador)
+              <input type="password" id="ia-apikey" autocomplete="off" placeholder="Pegá tu API key">
+            </label>
+            <div class="ia-cfg-btns">
+              <button type="button" id="btn-ia-guardar" class="on">Guardar configuración</button>
+              <button type="button" id="btn-ia-borrar-key">Borrar key</button>
+            </div>
+          </div>
+        </details>
+
+        <div class="ia-ejemplos">
+          <button type="button" data-prompt="Escuelas a menos de 500 metros de un curso de agua en Chaco">Escuelas ≤500m río</button>
+          <button type="button" data-prompt="Localidades de Chaco con más de 10000 habitantes cerca de la Ruta 11">Loc. >10k RN11</button>
+          <button type="button" data-prompt="Estadísticas de Resistencia">Dashboard Resistencia</button>
+          <button type="button" data-prompt="Puentes a menos de 5 km de Resistencia">Puentes Resistencia</button>
+        </div>
+
+        <div id="ia-chat" aria-live="polite">
+          <div class="chat-msg bot">
+            <p>¡Hola! Escribí qué querés consultar en el mapa. Puedo cruzar capas en PostGIS, filtrar por atributos, abrir el dashboard de una localidad o simular obras.</p>
+          </div>
+        </div>
+
+        <form id="frm-ia-chat" class="fila-busq ia-chat-form">
+          <input type="text" id="ia-chat-input" placeholder="Ej: Escuelas a menos de 500 m de un río en Chaco…" aria-label="Mensaje al chat espacial">
+          <button type="submit" class="on">Enviar</button>
+        </form>
+      </section>
+
+      <!-- Pestaña 5: Resultados -->
       <section class="tab-pane" data-pane="resultados" id="resultados">
         <h2>Resultados de consulta</h2>
         <label class="campo-consulta">Capa a consultar
@@ -277,6 +408,30 @@
     <span id="msg"></span>
   </footer>
 </div>
+
+<!-- Lámina de impresión / exportación PDF (visible al imprimir o previsualizar) -->
+<section id="print-sheet" aria-hidden="true"></section>
+
+<dialog id="dlg-reporte">
+  <form method="dialog" id="frm-reporte">
+    <h3>Exportar reporte / mapa a PDF</h3>
+    <label>Título del mapa
+      <input name="titulo" id="rep-titulo" value="Mapa SIG IGN 250 — Provincia del Chaco" maxlength="100">
+    </label>
+    <label>Subtítulo / observaciones
+      <input name="subtitulo" id="rep-subtitulo" value="TPI Sistemas de Información Geográfica · Grupo 6" maxlength="140">
+    </label>
+    <label class="rep-chk"><input type="checkbox" id="rep-leyenda" checked> Incluir leyenda dinámica de capas activas</label>
+    <label class="rep-chk"><input type="checkbox" id="rep-tabla" checked> Incluir tabla resumen de elementos visibles (WFS)</label>
+    <p id="rep-estado" class="hint">Se genera una lámina A4 apaisada con mapa, norte, escala gráfica, leyenda y tabla lista para guardar como PDF.</p>
+    <div id="rep-preview" class="oculto"></div>
+    <div class="acciones">
+      <button type="button" id="rep-cerrar">Cerrar</button>
+      <button type="button" id="rep-preparar">Vista previa</button>
+      <button type="button" id="rep-imprimir" class="on">Imprimir / Guardar PDF</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="dlg">
   <form method="dialog" id="frm">
@@ -303,5 +458,6 @@
 </dialog>
 <script src="lib/ol.js"></script>
 <script src="app.js"></script>
+<script src="v3.js"></script>
 </body>
 </html>

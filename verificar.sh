@@ -104,8 +104,26 @@ pue_rec=$(printf '%s' "$rec_hit" | grep -o '"tipo":"Puente"' | wc -l | tr -d ' '
 igual "WFS recorrido_hitos incluye los 21 puentes" 21 "$pue_rec"
 contiene "WFS recorrido_hitos incluye Resistencia" '"nombre":"Resistencia"' "$rec_hit"
 
+gid_res=$(sql "select gid from ign.localidades where nombre='Resistencia' and provincia='Chaco' limit 1")
+est_res=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode version=2.0.0 --data-urlencode request=GetFeature \
+  --data-urlencode typeNames=tpi:estadisticas_localidad --data-urlencode outputFormat=application/json \
+  --data-urlencode "viewparams=gid:${gid_res};radio_km:10")
+contiene "WFS estadisticas_localidad devuelve Resistencia con km_rutas" '"km_rutas":' "$est_res"
+inf_res=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode version=2.0.0 --data-urlencode request=GetFeature \
+  --data-urlencode typeNames=tpi:impacto_infraestructura --data-urlencode outputFormat=application/json \
+  --data-urlencode "viewparams=lon:-58.9867;lat:-27.4514;r1:4000;r2:12000;r3:25000")
+contiene "WFS impacto_infraestructura devuelve 3 anillos con poblacion" '"anillo":3' "$inf_res"
+buf_res=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode version=2.0.0 --data-urlencode request=GetFeature \
+  --data-urlencode typeNames=tpi:influencia_cruzada --data-urlencode outputFormat=application/json \
+  --data-urlencode "viewparams=wkt:POINT(-58.9867 -27.4514);radio_m:5000")
+contiene "WFS influencia_cruzada devuelve Buffer y elementos" '"categoria":"Buffer"' "$buf_res"
+cru_res=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode version=2.0.0 --data-urlencode request=GetFeature \
+  --data-urlencode typeNames=tpi:cruce_espacial --data-urlencode outputFormat=application/json \
+  --data-urlencode "viewparams=origen:edif_educacion;ref:curso_de_agua_hid;dist_m:500;prov:Chaco;min_hab:0;loc:")
+contiene "WFS cruce_espacial encuentra escuelas <=500m de cursos de agua en Chaco" '"capa":"Edificios de educación"' "$cru_res"
+
 echo "== Visor"
-for f in "" app.js style.css lib/ol.js; do
+for f in "" app.js v3.js style.css lib/ol.js; do
   igual "visor /$f" 200 "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8081/$f")"
 done
 

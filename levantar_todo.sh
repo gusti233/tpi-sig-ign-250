@@ -11,6 +11,7 @@ docker compose exec -T postgis psql -U gis -d ign -v ON_ERROR_STOP=1 -q -f - < .
 docker compose cp ../cargar_capas.sh qgis:/tmp/cargar_capas.sh
 docker compose exec -T qgis sh /tmp/cargar_capas.sh > /dev/null
 docker compose exec -T postgis psql -U gis -d ign -v ON_ERROR_STOP=1 -q -f - < ../analisis_b.sql
+docker compose exec -T postgis psql -U gis -d ign -v ON_ERROR_STOP=1 -q -f - < ../vistas_v3.sql
 echo "Esperando GeoServer..."
 until curl -sf -u admin:geoserver http://127.0.0.1:8080/geoserver/rest/about/version.json >/dev/null; do sleep 3; done
 sh ../geoserver/publicar.sh

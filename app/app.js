@@ -80,13 +80,14 @@
   const BASEMAPS = {
     osm: {
       nombre: 'OSM',
-      crear: () => new ol.source.OSM(),
+      crear: () => new ol.source.OSM({ crossOrigin: 'anonymous' }),
     },
     sat: {
       nombre: 'Satélite',
       crear: () => new ol.source.XYZ({
         url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         attributions: 'Tiles © Esri',
+        crossOrigin: 'anonymous',
         maxZoom: 19,
       }),
     },
@@ -95,6 +96,7 @@
       crear: () => new ol.source.XYZ({
         url: 'https://tile.opentopomap.org/{z}/{x}/{y}.png',
         attributions: '© OpenTopoMap (CC-BY-SA)',
+        crossOrigin: 'anonymous',
         maxZoom: 17,
       }),
     },
@@ -103,6 +105,7 @@
       crear: () => new ol.source.XYZ({
         url: 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
         attributions: '© OpenStreetMap · © CARTO',
+        crossOrigin: 'anonymous',
         maxZoom: 19,
       }),
     },
@@ -115,7 +118,7 @@
     capas[c.id] = new ol.layer.Image({
       visible: c.on,
       zIndex: idx + 1,
-      source: new ol.source.ImageWMS({ url: WMS, params: { LAYERS: `${WS}:${c.id}`, TILED: false, FORMAT: 'image/png', TRANSPARENT: true }, ratio: 1.2, serverType: 'geoserver' }),
+      source: new ol.source.ImageWMS({ url: WMS, params: { LAYERS: `${WS}:${c.id}`, TILED: false, FORMAT: 'image/png', TRANSPARENT: true }, ratio: 1.2, serverType: 'geoserver', crossOrigin: 'anonymous' }),
     });
   });
   function aplicarOrdenCapas() {
@@ -208,6 +211,7 @@
     if (!panelEl) return;
     const colapsado = typeof abrir === 'boolean' ? !abrir : !panelEl.classList.contains('colapsado');
     panelEl.classList.toggle('colapsado', colapsado);
+    document.body.classList.toggle('panel-cerrado', colapsado);
     if (btnPanel) btnPanel.setAttribute('aria-expanded', String(!colapsado));
   }
   if (btnPanel) btnPanel.addEventListener('click', () => togglePanel());
@@ -226,17 +230,20 @@
   });
 
   function setSubAnalisis(sub) {
-    document.querySelectorAll('.sub-tab').forEach((b) => b.classList.toggle('on', b.dataset.sub === sub));
-    const simSec = $('#sim-sec');
-    const recSec = $('#rec-sec');
-    if (simSec) simSec.classList.toggle('oculto', sub !== 'sim');
-    if (recSec) recSec.classList.toggle('oculto', sub !== 'rec');
+    document.querySelectorAll('[data-sub]').forEach((b) => b.classList.toggle('on', b.dataset.sub === sub));
+    const secs = { sim: '#sim-sec', rec: '#rec-sec', infra: '#infra-sec', cruce: '#cruce-sec' };
+    Object.entries(secs).forEach(([k, s]) => {
+      const el = $(s);
+      if (el) el.classList.toggle('oculto', k !== sub);
+    });
   }
-  document.querySelectorAll('.sub-tab').forEach((b) => {
+  document.querySelectorAll('[data-sub]').forEach((b) => {
     b.addEventListener('click', () => {
-      setSubAnalisis(b.dataset.sub);
-      if (b.dataset.sub === 'sim') activar('simulador');
-      if (b.dataset.sub === 'rec') activar('recorrido');
+      const sub = b.dataset.sub;
+      setSubAnalisis(sub);
+      if (sub === 'sim') activar('simulador');
+      else if (sub === 'rec') activar('recorrido');
+      else activar('nav');
     });
   });
 
@@ -760,6 +767,18 @@
         const nombre = p.nombre || p.nro_ruta || p.provincia || p.franja || `#${i + 1}`;
         const det = document.createElement('details'); det.className = 'feat';
         det.innerHTML = `<summary>${esc(nombre)}</summary><table>${filas}</table>`;
+        if (g.capa.id === 'localidades') {
+          const gid = p.gid || (f.getId() && String(f.getId()).split('.').pop());
+          if (gid && /^\d+$/.test(String(gid))) {
+            const ops = document.createElement('div');
+            ops.className = 'feat-ops';
+            ops.innerHTML = '<button type="button" class="on btn-dash-loc">Dashboard espacial</button>';
+            ops.querySelector('.btn-dash-loc').addEventListener('click', () => {
+              if (window.__tpi && window.__tpi.abrirDashboardLocalidad) window.__tpi.abrirDashboardLocalidad(Number(gid));
+            });
+            det.appendChild(ops);
+          }
+        }
         if (g.capa.id === 'observaciones') {
           const fid = f.getId() || (p.gid != null ? `observaciones.${p.gid}` : null);
           if (fid) {
@@ -999,7 +1018,8 @@
         const p = f.getProperties();
         const li = document.createElement('li');
         const hab = p.canthab > 0 ? ` · ${Number(p.canthab).toLocaleString('es-AR')} hab.` : '';
-        li.innerHTML = `<button type="button" class="loc-ir"><strong>${esc(p.nombre)}</strong><span class="loc-sub">${esc(p.provincia || '')}${hab}</span></button><button type="button" class="loc-cerc" title="Consultar elementos cercanos en metros reales">Cercanos</button>`;
+        const gid = p.gid || (f.getId() && String(f.getId()).split('.').pop());
+        li.innerHTML = `<button type="button" class="loc-ir"><strong>${esc(p.nombre)}</strong><span class="loc-sub">${esc(p.provincia || '')}${hab}</span></button><button type="button" class="loc-cerc loc-dash" title="Abrir estadísticas instantáneas de la localidad">Stats</button><button type="button" class="loc-cerc" title="Consultar elementos cercanos en metros reales">Cercanos</button>`;
         const ir = () => {
           sel.clear();
           sel.addFeature(f);
@@ -1008,7 +1028,10 @@
           msg(`${p.nombre}${p.provincia ? ' (' + p.provincia + ')' : ''}`);
         };
         li.querySelector('.loc-ir').addEventListener('click', ir);
-        li.querySelector('.loc-cerc').addEventListener('click', () => {
+        li.querySelector('.loc-dash').addEventListener('click', () => {
+          if (gid && window.__tpi && window.__tpi.abrirDashboardLocalidad) window.__tpi.abrirDashboardLocalidad(Number(gid));
+        });
+        li.querySelector('.loc-cerc:not(.loc-dash)').addEventListener('click', () => {
           const c = ol.extent.getCenter(f.getGeometry().getExtent());
           const [lon, lat] = ol.proj.toLonLat(c);
           consultarCercania(lon, lat, p.nombre);
@@ -1332,5 +1355,13 @@
   }
 
   activar('nav');
-  window.__tpi = { map, view, capas, CAPAS, TEMAS, setBaseMap, setTheme, setTab, togglePanel, moverCapa, aplicarOrdenCapas, getOrdenCapas: () => [...ordenCapas], verElementosVisibles };
+  window.__tpi = {
+    map, view, capas, base, sel, CAPAS, TEMAS, CAPA_POR_ID,
+    GS, WMS, OWS, WS,
+    msg, esc, norm, formatear, urlLeyenda,
+    setBaseMap, setTheme, setTab, setSubAnalisis, togglePanel,
+    moverCapa, aplicarOrdenCapas, getOrdenCapas: () => [...ordenCapas],
+    verElementosVisibles, mostrar, activar, buscarLocalidad, simularObra,
+    actualizarContadores, renderOrdenCapas, actualizarBadgeResultados,
+  };
 })();
