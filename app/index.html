@@ -7,7 +7,7 @@
 <title>SIG IGN 250 — Visor Web v4</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%276%27 fill=%27%232563eb%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="lib/ol.css">
-<link rel="stylesheet" href="style.css?v=4.1">
+<link rel="stylesheet" href="style.css?v=4.2">
 </head>
 <body>
 <div id="app">
@@ -163,6 +163,7 @@
 
   <!-- 4. Panel lateral izquierdo flotante y retráctil (estrictamente <= 320px) -->
   <aside id="panel" aria-label="Panel de control">
+    <div class="sheet-grabber" aria-hidden="true"><span></span></div>
     <div class="panel-tabs panel-tabs-5" role="tablist">
       <button type="button" role="tab" data-tab="capas" aria-selected="true" class="tab on">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
@@ -510,6 +511,7 @@
 
   <!-- 5. Drawer lateral derecho de Atributos (limpio, retráctil, <= 320px, SIN popup gigante sobre el mapa) -->
   <aside id="attr-drawer" class="cerrado" aria-label="Panel de atributos del elemento seleccionado" aria-hidden="true">
+    <div class="sheet-grabber" aria-hidden="true"><span></span></div>
     <div class="ad-head">
       <div class="ad-title-wrap">
         <span id="ad-cat" class="ad-pill">Elemento seleccionado</span>
@@ -793,7 +795,7 @@
   </form>
 </dialog>
 <script src="lib/ol.js"></script>
-<script src="app.js?v=4.1"></script>
-<script src="v3.js?v=4.1"></script>
+<script src="app.js?v=4.2"></script>
+<script src="v3.js?v=4.2"></script>
 </body>
 </html>
