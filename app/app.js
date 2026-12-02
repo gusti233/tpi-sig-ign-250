@@ -142,7 +142,11 @@
   const medLayer = new ol.layer.Vector({
     source: med,
     zIndex: 1001,
-    style: new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#c2185b', width: 3, lineDash: [8, 6] }), image: new ol.style.Circle({ radius: 4, fill: new ol.style.Fill({ color: '#c2185b' }) }) }),
+    style: new ol.style.Style({
+      stroke: new ol.style.Stroke({ color: '#c2185b', width: 3, lineDash: [8, 6] }),
+      fill: new ol.style.Fill({ color: 'rgba(194,24,91,.18)' }),
+      image: new ol.style.Circle({ radius: 4, fill: new ol.style.Fill({ color: '#c2185b' }) }),
+    }),
   });
   const editSrc = new ol.source.Vector();
   const editLayer = new ol.layer.Vector({
@@ -234,7 +238,7 @@
 
   function setSubAnalisis(sub) {
     document.querySelectorAll('[data-sub]').forEach((b) => b.classList.toggle('on', b.dataset.sub === sub));
-    const secs = { sim: '#sim-sec', rec: '#rec-sec', infra: '#infra-sec', cruce: '#cruce-sec' };
+    const secs = { sim: '#sim-sec', rec: '#rec-sec', infra: '#infra-sec', cruce: '#cruce-sec', heat: '#heat-sec' };
     Object.entries(secs).forEach(([k, s]) => {
       const el = $(s);
       if (el) el.classList.toggle('oculto', k !== sub);
@@ -744,6 +748,8 @@
     if (interaccion) { map.removeInteraction(interaccion); interaccion = null; }
     const tipog = document.getElementById('tipog');
     if (tipog && t !== 'agregar') tipog.style.display = 'none';
+    const medSel = document.getElementById('medir-modo');
+    if (medSel && t !== 'medir') medSel.style.display = 'none';
     map.getTargetElement().style.cursor = t === 'nav' ? '' : 'crosshair';
     if (t === 'rect') { interaccion = new ol.interaction.DragBox({ condition: ol.events.condition.always }); interaccion.on('boxend', () => consultaRect(interaccion.getGeometry())); }
     if (t === 'medir') { prepararMedicion(); }
@@ -878,24 +884,67 @@
     msg(n ? `${n} elemento(s) encontrado(s)` : '');
   }
 
-  // ---- medición de distancias ----
+  // ---- medición de distancias y áreas (línea / polígono) ----
+  let modoMedir = 'LineString';
   function formatear(m) { return m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' km' : Math.round(m) + ' m'; }
+  function formatearArea(m2) {
+    if (m2 >= 1e6) {
+      const km2 = (m2 / 1e6).toFixed(2).replace('.', ',');
+      const ha = Math.round(m2 / 1e4).toLocaleString('es-AR');
+      return `${km2} km² (${ha} ha)`;
+    }
+    if (m2 >= 1e4) return `${(m2 / 1e4).toFixed(2).replace('.', ',')} ha`;
+    return `${Math.round(m2).toLocaleString('es-AR')} m²`;
+  }
   function prepararMedicion() {
-    interaccion = new ol.interaction.Draw({ source: med, type: 'LineString' });
+    if (!document.getElementById('medir-modo')) {
+      const s = document.createElement('select');
+      s.id = 'medir-modo';
+      s.title = 'Elegí medir distancia (línea) o área (polígono)';
+      [['LineString', 'Distancia'], ['Polygon', 'Área']].forEach(([v, t]) => s.add(new Option(t, v)));
+      s.addEventListener('change', () => {
+        modoMedir = s.value;
+        if (herramienta === 'medir') activar('medir');
+      });
+      document.getElementById('tools').insertBefore(s, document.getElementById('limpiar'));
+    }
+    const s = document.getElementById('medir-modo');
+    s.value = modoMedir;
+    s.style.display = '';
+    const esArea = modoMedir === 'Polygon';
+    interaccion = new ol.interaction.Draw({ source: med, type: modoMedir });
     let tip, el, listener;
     interaccion.on('drawstart', (e) => {
       el = document.createElement('div'); el.className = 'medida';
       tip = new ol.Overlay({ element: el, offset: [0, -12], positioning: 'bottom-center', stopEvent: false }); map.addOverlay(tip);
       listener = e.feature.getGeometry().on('change', (ev) => {
-        const g = ev.target; el.textContent = formatear(ol.sphere.getLength(g, { projection: view.getProjection() }));
-        tip.setPosition(g.getLastCoordinate());
+        const g = ev.target;
+        if (esArea) {
+          const area = ol.sphere.getArea(g, { projection: view.getProjection() });
+          el.textContent = formatearArea(area);
+          tip.setPosition(g.getInteriorPoint().getCoordinates());
+        } else {
+          el.textContent = formatear(ol.sphere.getLength(g, { projection: view.getProjection() }));
+          tip.setPosition(g.getLastCoordinate());
+        }
       });
     });
     interaccion.on('drawend', (e) => {
       const g = e.feature.getGeometry();
-      el.textContent = 'Total: ' + formatear(ol.sphere.getLength(g, { projection: view.getProjection() }));
-      ol.Observable.unByKey(listener); el.parentElement && el.classList.add('medida');
-      msg('Distancia: ' + el.textContent.replace('Total: ', ''));
+      ol.Observable.unByKey(listener);
+      if (esArea) {
+        const area = ol.sphere.getArea(g, { projection: view.getProjection() });
+        const perim = ol.sphere.getLength(g, { projection: view.getProjection() });
+        const txt = `Área: ${formatearArea(area)}`;
+        el.textContent = txt;
+        tip.setPosition(g.getInteriorPoint().getCoordinates());
+        msg(`${txt} · Perímetro: ${formatear(perim)}`);
+      } else {
+        const dTxt = formatear(ol.sphere.getLength(g, { projection: view.getProjection() }));
+        el.textContent = 'Total: ' + dTxt;
+        msg('Distancia: ' + dTxt);
+      }
+      el.parentElement && el.classList.add('medida');
     });
   }
 
@@ -1435,7 +1484,7 @@
     setBaseMap, setTheme, setTab, setSubAnalisis, togglePanel,
     setCoordFmt: (f) => { coordFmt = f === 'gms' ? 'gms' : 'dec'; },
     moverCapa, aplicarOrdenCapas, getOrdenCapas: () => [...ordenCapas],
-    verElementosVisibles, mostrar, activar, buscarLocalidad, simularObra,
+    verElementosVisibles, mostrar, activar, buscarLocalidad, consultarCercania, simularObra,
     actualizarContadores, renderOrdenCapas, actualizarBadgeResultados,
   };
 })();

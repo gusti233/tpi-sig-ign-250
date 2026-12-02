@@ -1556,6 +1556,7 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     anim: 'fluidas',
     barraIa: true,
     leyendas: true,
+    minimap: true,
     coordFmt: 'dec',
     baseOp: 60,
     radioDef: 10,
@@ -1583,6 +1584,7 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     if (legendDock) legendDock.classList.toggle('oculto', !p.leyendas);
     if (btnToggleLegend) btnToggleLegend.classList.toggle('on', !!p.leyendas);
     if (p.leyendas) renderLeyendasActivas(false);
+    document.body.classList.toggle('ocultar-minimap', p.minimap === false);
     if (T.setCoordFmt) T.setCoordFmt(p.coordFmt);
     const op = Math.max(0, Math.min(100, Number(p.baseOp ?? 60)));
     base.setOpacity(op / 100);
@@ -1598,6 +1600,7 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     if ($('#cfg-anim')) $('#cfg-anim').value = p.anim;
     if ($('#cfg-barra-ia')) $('#cfg-barra-ia').checked = !!p.barraIa;
     if ($('#cfg-leyendas')) $('#cfg-leyendas').checked = !!p.leyendas;
+    if ($('#cfg-minimap')) $('#cfg-minimap').checked = p.minimap !== false;
     if ($('#cfg-coord-fmt')) $('#cfg-coord-fmt').value = p.coordFmt;
     if ($('#cfg-base-op')) $('#cfg-base-op').value = String(p.baseOp);
     if ($('#cfg-base-op-val')) $('#cfg-base-op-val').textContent = `${p.baseOp}%`;
@@ -1612,6 +1615,7 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
       anim: $('#cfg-anim')?.value || 'fluidas',
       barraIa: !!$('#cfg-barra-ia')?.checked,
       leyendas: !!$('#cfg-leyendas')?.checked,
+      minimap: !!$('#cfg-minimap')?.checked,
       coordFmt: $('#cfg-coord-fmt')?.value || 'dec',
       baseOp: Number($('#cfg-base-op')?.value ?? 60),
       radioDef: Math.max(1, Math.min(50, Number($('#cfg-radio-def')?.value || 10))),
@@ -1649,6 +1653,278 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     msg('Configuración aplicada');
   });
 
+  // =========================================================================
+  // 13. MAPAS DE CALOR DINÁMICOS (ol.layer.Heatmap)
+  // =========================================================================
+  const heatSrc = new ol.source.Vector();
+  const heatLayer = new ol.layer.Heatmap({
+    source: heatSrc,
+    zIndex: 990,
+    radius: 20,
+    blur: 22,
+    opacity: 0.8,
+    weight: (f) => Number(f.get('weight') || 0.6),
+    gradient: ['#2563eb', '#06b6d4', '#22c55e', '#eab308', '#ef4444'],
+    visible: false,
+  });
+  map.addLayer(heatLayer);
+
+  const HEAT_CONFIGS = {
+    poblacion: {
+      titulo: 'Población (Chaco)',
+      url: `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:localidades&count=1000&outputFormat=application/json&srsName=EPSG:4326&cql_filter=${encodeURIComponent("provincia='Chaco'")}`,
+      peso: (p) => Math.max(0.18, Math.min(1, Math.log10(Number(p.canthab || 0) + 10) / 5.5)),
+    },
+    escuelas: {
+      titulo: 'Escuelas (Chaco)',
+      url: `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:edif_educacion&count=1500&outputFormat=application/json&srsName=EPSG:4326&cql_filter=${encodeURIComponent("BBOX(geom,-63.5,-28.3,-58.0,-24.0,'EPSG:4326')")}`,
+      peso: () => 0.65,
+    },
+    puentes: {
+      titulo: 'Puentes (región Chaco)',
+      url: `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:puente_red_vial_puntos&count=1500&outputFormat=application/json&srsName=EPSG:4326&cql_filter=${encodeURIComponent("BBOX(geom,-63.5,-28.3,-58.0,-24.0,'EPSG:4326')")}`,
+      peso: () => 0.65,
+    },
+  };
+  let heatActivo = null;
+
+  async function activarMapaCalor(clave) {
+    const cfg = HEAT_CONFIGS[clave];
+    if (!cfg) return;
+    heatActivo = clave;
+    document.querySelectorAll('#heat-presets button').forEach((b) => b.classList.toggle('on', b.dataset.heat === clave));
+    if ($('#heat-estado')) $('#heat-estado').textContent = `Cargando mapa de calor: ${cfg.titulo}…`;
+    msg(`Generando mapa de calor: ${cfg.titulo}…`);
+    try {
+      const j = await fetchJsonCached(cfg.url);
+      const raw = new ol.format.GeoJSON().readFeatures(j, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() });
+      // Convertir MultiPoint -> Point para compatibilidad total con ol.layer.Heatmap
+      const puntos = [];
+      raw.forEach((f) => {
+        const g = f.getGeometry();
+        if (!g) return;
+        const ext = g.getExtent();
+        if (ol.extent.isEmpty(ext)) return;
+        const pt = new ol.Feature(new ol.geom.Point(ol.extent.getCenter(ext)));
+        pt.set('weight', cfg.peso(f.getProperties()));
+        puntos.push(pt);
+      });
+      heatSrc.clear();
+      heatSrc.addFeatures(puntos);
+      heatLayer.setVisible(true);
+      if (puntos.length) {
+        const ext = heatSrc.getExtent();
+        if (!ol.extent.isEmpty(ext)) view.fit(ext, { maxZoom: 10, padding: [55, 55, 55, 55], duration: 350 });
+      }
+      if ($('#heat-estado')) $('#heat-estado').textContent = `Activo: ${cfg.titulo} (${puntos.length.toLocaleString('es-AR')} puntos).`;
+      msg(`Mapa de calor activo: ${cfg.titulo} (${puntos.length} puntos)`);
+    } catch (err) {
+      if ($('#heat-estado')) $('#heat-estado').textContent = 'Error al cargar el mapa de calor.';
+      msg('Error al generar mapa de calor');
+      console.error(err);
+    }
+  }
+
+  function limpiarMapaCalor(silencioso = false) {
+    heatActivo = null;
+    heatSrc.clear();
+    heatLayer.setVisible(false);
+    document.querySelectorAll('#heat-presets button').forEach((b) => b.classList.remove('on'));
+    if ($('#heat-estado')) $('#heat-estado').textContent = 'Elegí un tema arriba para activar el mapa de calor.';
+    if (!silencioso) msg('Mapa de calor desactivado');
+  }
+
+  document.querySelectorAll('#heat-presets button[data-heat]').forEach((b) => {
+    b.addEventListener('click', () => activarMapaCalor(b.dataset.heat));
+  });
+  $('#heat-rad')?.addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    heatLayer.setRadius(v);
+    if ($('#heat-rad-val')) $('#heat-rad-val').textContent = `${v} px`;
+  });
+  $('#heat-blur')?.addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    heatLayer.setBlur(v);
+    if ($('#heat-blur-val')) $('#heat-blur-val').textContent = `${v} px`;
+  });
+  $('#heat-op')?.addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    heatLayer.setOpacity(v / 100);
+    if ($('#heat-op-val')) $('#heat-op-val').textContent = `${v}%`;
+  });
+  $('#btn-heat-clear')?.addEventListener('click', () => limpiarMapaCalor(false));
+  $('#limpiar')?.addEventListener('click', () => limpiarMapaCalor(true));
+
+  // =========================================================================
+  // 14. MINI-MAPA DE REFERENCIA (ol.control.OverviewMap)
+  // =========================================================================
+  try {
+    const overview = new ol.control.OverviewMap({
+      className: 'ol-overviewmap tpi-ovm',
+      collapsed: false,
+      collapsible: true,
+      tipLabel: 'Mostrar u ocultar mini-mapa de referencia',
+      layers: [new ol.layer.Tile({ source: new ol.source.OSM({ crossOrigin: 'anonymous' }) })],
+      view: new ol.View({ projection: view.getProjection() }),
+    });
+    map.addControl(overview);
+  } catch (err) {
+    console.warn('OverviewMap no disponible:', err);
+  }
+
+  // =========================================================================
+  // 15. IR A COORDENADAS / COPIAR LAT-LON + MENÚ CONTEXTUAL CLIC DERECHO
+  // =========================================================================
+  const btnGotoCoord = $('#btn-goto-coord');
+  const coordPop = $('#coord-popover');
+  const inpLat = $('#goto-lat');
+  const inpLon = $('#goto-lon');
+  const selGotoZoom = $('#goto-zoom');
+
+  async function copiarTextoPortapapeles(texto) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(texto);
+        return true;
+      }
+    } catch (e) { /* fallback */ }
+    const ta = document.createElement('textarea');
+    ta.value = texto;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+
+  function irACoordenada(lat, lon, zoom) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+      msg('Coordenadas inválidas (ej. Lat -27.42203, Lon -59.00949)');
+      return;
+    }
+    const coord3857 = ol.proj.fromLonLat([lon, lat]);
+    const pt = new ol.Feature({
+      geometry: new ol.geom.Point(coord3857),
+      nombre: `Punto (${lat.toFixed(5)}, ${lon.toFixed(5)})`,
+      latitud: lat.toFixed(5),
+      longitud: lon.toFixed(5),
+    });
+    sel.clear();
+    sel.addFeature(pt);
+    view.animate({ center: coord3857, zoom: zoom || 13, duration: 380 });
+    msg(`Centrado en Lat ${lat.toFixed(5)}, Lon ${lon.toFixed(5)}`);
+  }
+
+  if (btnGotoCoord && coordPop) {
+    btnGotoCoord.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = coordPop.classList.toggle('oculto') === false;
+      btnGotoCoord.classList.toggle('on', open);
+      btnGotoCoord.setAttribute('aria-expanded', String(open));
+      if (open) {
+        const [lon, lat] = ol.proj.toLonLat(view.getCenter());
+        if (inpLat && !inpLat.value) inpLat.placeholder = lat.toFixed(5);
+        if (inpLon && !inpLon.value) inpLon.placeholder = lon.toFixed(5);
+      }
+    });
+    $('#coord-pop-cerrar')?.addEventListener('click', () => {
+      coordPop.classList.add('oculto');
+      btnGotoCoord.classList.remove('on');
+      btnGotoCoord.setAttribute('aria-expanded', 'false');
+    });
+    document.addEventListener('click', (e) => {
+      if (!coordPop.classList.contains('oculto') && !coordPop.contains(e.target) && e.target !== btnGotoCoord) {
+        coordPop.classList.add('oculto');
+        btnGotoCoord.classList.remove('on');
+        btnGotoCoord.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+
+  // Pegar "lat, lon" en el campo Latitud los reparte automáticamente
+  inpLat?.addEventListener('input', () => {
+    const m = inpLat.value.match(/(-?\d+(?:[.,]\d+)?)\s*[,;\s]+\s*(-?\d+(?:[.,]\d+)?)/);
+    if (m && inpLon) {
+      inpLat.value = m[1].replace(',', '.');
+      inpLon.value = m[2].replace(',', '.');
+    }
+  });
+
+  $('#frm-goto-coord')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const lat = Number(String(inpLat?.value || '').replace(',', '.').trim());
+    const lon = Number(String(inpLon?.value || '').replace(',', '.').trim());
+    const z = Number(selGotoZoom?.value || 13);
+    irACoordenada(lat, lon, z);
+    if (coordPop) coordPop.classList.add('oculto');
+    if (btnGotoCoord) { btnGotoCoord.classList.remove('on'); btnGotoCoord.setAttribute('aria-expanded', 'false'); }
+  });
+
+  document.querySelectorAll('.coord-quick button[data-goto]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const [lat, lon, z] = b.dataset.goto.split(',').map(Number);
+      if (inpLat) inpLat.value = String(lat);
+      if (inpLon) inpLon.value = String(lon);
+      irACoordenada(lat, lon, z);
+      if (coordPop) coordPop.classList.add('oculto');
+      if (btnGotoCoord) { btnGotoCoord.classList.remove('on'); btnGotoCoord.setAttribute('aria-expanded', 'false'); }
+    });
+  });
+
+  $('#btn-copiar-centro')?.addEventListener('click', async () => {
+    const [lon, lat] = ol.proj.toLonLat(view.getCenter());
+    const txt = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    const ok = await copiarTextoPortapapeles(txt);
+    msg(ok ? `Coordenadas copiadas: ${txt}` : `Centro actual: ${txt}`);
+  });
+
+  // Menú contextual (clic derecho en el mapa)
+  const ctxMenu = $('#map-ctx-menu');
+  let ctxLonLat = null;
+  function cerrarCtxMenu() { if (ctxMenu) ctxMenu.classList.add('oculto'); }
+
+  map.getViewport().addEventListener('contextmenu', (ev) => {
+    if (!ctxMenu) return;
+    ev.preventDefault();
+    const px = map.getEventPixel(ev);
+    const coord = map.getCoordinateFromPixel(px);
+    if (!coord) return;
+    const [lon, lat] = ol.proj.toLonLat(coord);
+    ctxLonLat = { lat, lon };
+    if ($('#ctx-coord-lbl')) $('#ctx-coord-lbl').textContent = `Lat ${lat.toFixed(5)}, Lon ${lon.toFixed(5)}`;
+    ctxMenu.classList.remove('oculto');
+    const mw = ctxMenu.offsetWidth || 200;
+    const mh = ctxMenu.offsetHeight || 130;
+    const left = Math.min(window.innerWidth - mw - 8, Math.max(8, ev.clientX));
+    const top = Math.min(window.innerHeight - mh - 8, Math.max(8, ev.clientY));
+    ctxMenu.style.left = `${left}px`;
+    ctxMenu.style.top = `${top}px`;
+  });
+  document.addEventListener('click', (e) => {
+    if (ctxMenu && !ctxMenu.classList.contains('oculto') && !ctxMenu.contains(e.target)) cerrarCtxMenu();
+  });
+  $('#ctx-copiar')?.addEventListener('click', async () => {
+    if (!ctxLonLat) return;
+    const txt = `${ctxLonLat.lat.toFixed(5)}, ${ctxLonLat.lon.toFixed(5)}`;
+    const ok = await copiarTextoPortapapeles(txt);
+    cerrarCtxMenu();
+    msg(ok ? `Coordenadas copiadas: ${txt}` : txt);
+  });
+  $('#ctx-centrar')?.addEventListener('click', () => {
+    if (!ctxLonLat) return;
+    view.animate({ center: ol.proj.fromLonLat([ctxLonLat.lon, ctxLonLat.lat]), duration: 300 });
+    cerrarCtxMenu();
+    msg(`Mapa centrado en ${ctxLonLat.lat.toFixed(5)}, ${ctxLonLat.lon.toFixed(5)}`);
+  });
+  $('#ctx-cercania')?.addEventListener('click', () => {
+    if (!ctxLonLat) return;
+    cerrarCtxMenu();
+    if (T.consultarCercania) T.consultarCercania(ctxLonLat.lon, ctxLonLat.lat);
+  });
+
   // Exponer funciones v3 en window.__tpi
   Object.assign(T, {
     setMapaLimpio,
@@ -1663,6 +1939,9 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     enfocarTodosSeleccionados,
     toggleSwipe,
     setPosicionSwipe,
+    activarMapaCalor,
+    limpiarMapaCalor,
+    irACoordenada,
     limpiarCacheWfs: () => { wfsCache.clear(); actualizarInfoCache(); },
     onCapasChange: () => renderLeyendasActivas(false),
   });

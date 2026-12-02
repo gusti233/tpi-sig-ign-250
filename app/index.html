@@ -258,13 +258,14 @@
         <ul id="res-loc"></ul>
       </section>
 
-      <!-- Pestaña 3: Análisis (Obra RN11, Recorrido, Infraestructura, Buffer cruzado) -->
+      <!-- Pestaña 3: Análisis (Obra RN11, Recorrido, Infraestructura, Buffer, Mapa de calor) -->
       <section class="tab-pane" data-pane="analisis">
-        <div class="sub-tabs sub-tabs-4" role="tablist" aria-label="Herramientas de análisis">
+        <div class="sub-tabs sub-tabs-wrap" role="tablist" aria-label="Herramientas de análisis">
           <button type="button" class="sub-tab on" data-sub="sim">Obra RN11</button>
           <button type="button" class="sub-tab" data-sub="rec">Recorrido</button>
           <button type="button" class="sub-tab" data-sub="infra">Infraestr.</button>
           <button type="button" class="sub-tab" data-sub="cruce">Buffer</button>
+          <button type="button" class="sub-tab" data-sub="heat">Calor</button>
         </div>
 
         <section id="sim-sec">
@@ -345,6 +346,34 @@
             <input type="range" id="buf-radio" min="500" max="20000" step="500" value="3000">
           </label>
           <div id="buf-resumen"></div>
+        </section>
+
+        <!-- Mapas de calor dinámicos (Heatmap) -->
+        <section id="heat-sec" class="oculto">
+          <h2>Mapas de calor (Densidad)</h2>
+          <p class="hint">Elegí una capa para visualizar al instante las zonas de mayor concentración sobre el mapa.</p>
+          <div class="heat-presets" id="heat-presets">
+            <button type="button" data-heat="poblacion"><strong>Población</strong><span>Localidades del Chaco ponderadas por habitantes</span></button>
+            <button type="button" data-heat="escuelas"><strong>Escuelas</strong><span>Concentración de edificios educativos en Chaco</span></button>
+            <button type="button" data-heat="puentes"><strong>Puentes</strong><span>Densidad de puentes en la red vial regional</span></button>
+          </div>
+          <label class="sim-rad">Radio de calor: <strong id="heat-rad-val">20 px</strong>
+            <input type="range" id="heat-rad" min="8" max="45" step="1" value="20">
+          </label>
+          <label class="sim-rad">Suavizado (blur): <strong id="heat-blur-val">22 px</strong>
+            <input type="range" id="heat-blur" min="8" max="45" step="1" value="22">
+          </label>
+          <label class="sim-rad">Opacidad: <strong id="heat-op-val">80%</strong>
+            <input type="range" id="heat-op" min="20" max="100" step="5" value="80">
+          </label>
+          <div class="heat-scale" aria-hidden="true">
+            <div class="heat-grad"></div>
+            <div class="heat-scale-lbl"><span>Baja densidad</span><span>Alta densidad</span></div>
+          </div>
+          <div class="rec-btns" style="margin-top:8px">
+            <button type="button" id="btn-heat-clear">Quitar mapa de calor</button>
+          </div>
+          <p id="heat-estado" class="hint">Elegí un tema arriba para activar el mapa de calor.</p>
         </section>
       </section>
 
@@ -431,8 +460,48 @@
     <span id="escala">Escala 1:—</span>
     <span class="sep" aria-hidden="true">·</span>
     <span id="coord">—</span>
+    <button type="button" id="btn-goto-coord" class="coord-btn" title="Ir a coordenadas Lat/Lon o copiar la posición actual" aria-expanded="false">Ir / Copiar</button>
     <span id="msg"></span>
   </footer>
+
+  <!-- Popover amigable: Ir a Coordenadas / Copiar Lat-Lon -->
+  <div id="coord-popover" class="coord-pop oculto" role="dialog" aria-label="Ir a coordenadas y copiar Lat-Lon">
+    <div class="pop-head">
+      <strong>Ir a coordenadas / Copiar</strong>
+      <button type="button" id="coord-pop-cerrar" class="dash-close" title="Cerrar" aria-label="Cerrar">×</button>
+    </div>
+    <form id="frm-goto-coord">
+      <div class="sim-grid">
+        <label>Latitud <input type="text" id="goto-lat" placeholder="-27.42203" inputmode="decimal"></label>
+        <label>Longitud <input type="text" id="goto-lon" placeholder="-59.00949" inputmode="decimal"></label>
+      </div>
+      <div class="coord-pop-row">
+        <label>Zoom
+          <select id="goto-zoom">
+            <option value="10">10 (Regional)</option>
+            <option value="13" selected>13 (Ciudad / Puente)</option>
+            <option value="15">15 (Detalle)</option>
+          </select>
+        </label>
+        <button type="submit" class="on">Ir al punto</button>
+      </div>
+    </form>
+    <div class="coord-quick">
+      <button type="button" data-goto="-27.42203,-59.00949,13">Puente Río Negro</button>
+      <button type="button" data-goto="-27.4514,-58.9867,12">Resistencia</button>
+      <button type="button" data-goto="-26.7852,-60.4388,12">Sáenz Peña</button>
+    </div>
+    <button type="button" id="btn-copiar-centro" class="coord-copy-full">Copiar Lat, Lon del centro actual</button>
+    <p class="hint" style="margin:5px 0 0;font-size:11px">Consejo: hacé <strong>clic derecho</strong> en cualquier punto del mapa para copiar sus coordenadas.</p>
+  </div>
+
+  <!-- Menú contextual de clic derecho sobre el mapa -->
+  <div id="map-ctx-menu" class="ctx-menu oculto" role="menu" aria-label="Acciones en coordenada">
+    <div id="ctx-coord-lbl" class="ctx-coord">—</div>
+    <button type="button" id="ctx-copiar" role="menuitem">Copiar Lat, Lon</button>
+    <button type="button" id="ctx-centrar" role="menuitem">Centrar mapa aquí</button>
+    <button type="button" id="ctx-cercania" role="menuitem">Consultar cercanía aquí</button>
+  </div>
 
   <!-- Widget flotante de Leyendas activas (minimizable y acoplable al panel) -->
   <section id="legend-dock" aria-label="Leyendas activas">
@@ -575,6 +644,7 @@
         </div>
         <label class="cfg-sw"><input type="checkbox" id="cfg-barra-ia" checked> Mostrar barra rápida “Pregunta al mapa…”</label>
         <label class="cfg-sw"><input type="checkbox" id="cfg-leyendas" checked> Mostrar panel de leyendas activas</label>
+        <label class="cfg-sw"><input type="checkbox" id="cfg-minimap" checked> Mostrar mini-mapa de referencia</label>
       </div>
 
       <div class="cfg-card">
