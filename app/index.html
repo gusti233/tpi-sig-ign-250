@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>SIG IGN 250 — Visor Web v4</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%276%27 fill=%27%232563eb%27/%3E%3C/svg%3E">
+<title>SIG IGN 250 — Spatial Studio v5</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%276%27 fill=%27%233b82f6%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="lib/ol.css">
-<link rel="stylesheet" href="style.css?v=4.2">
+<link rel="stylesheet" href="style.css?v=5.0">
 </head>
 <body>
 <div id="app">
-  <!-- 1. Mapa 100vw x 100vh (Map-First) -->
+  <!-- 1. Lienzo Geográfico 100vw x 100vh (Map-First Absoluto) -->
   <div id="mapa" role="application" aria-label="Mapa interactivo SIG IGN 250">
     <div id="barra-edicion" class="oculto">
       <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
@@ -21,74 +21,121 @@
     </div>
   </div>
 
-  <!-- Botón flotante para restaurar menús en Modo Mapa Limpio -->
+  <!-- Capa visual de ondas sonar al hacer clic en el mapa -->
+  <div id="map-ripple-layer" aria-hidden="true"></div>
+
+  <!-- Botón flotante para restaurar interfaz en Modo Mapa Limpio -->
   <button type="button" id="btn-restore-ui" class="oculto" title="Mostrar nuevamente los menús (Esc)">
     <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-    <span>Mostrar menús</span>
+    <span>Mostrar interfaz</span>
   </button>
 
-  <!-- 2. Barra de herramientas superior compacta y minimalista (icon-first + tooltips) -->
-  <header id="topbar">
-    <div class="brand">
-      <button type="button" id="btn-panel" class="icon-btn tip-bl" data-tip="Mostrar / ocultar panel lateral" aria-label="Alternar panel lateral" aria-expanded="true">
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
-      </button>
-      <div class="brand-txt">
-        <h1>SIG IGN 250 <span class="badge-v2">v4</span></h1>
-      </div>
-    </div>
+  <!-- 2. TELEMETRÍA DE PRECISIÓN (Superior Izquierda — Escala, Zoom, Coordenadas) -->
+  <footer id="statusbar" class="lux-glass" aria-label="Telemetría cartográfica">
+    <span class="compass-dot" title="Norte geográfico" aria-hidden="true">
+      <svg class="ic" viewBox="0 0 24 24"><polygon points="12 2 15.5 14 12 11.5 8.5 14" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="9.5" stroke-width="1.5" opacity=".45"/></svg>
+    </span>
+    <span id="zoom-pill" class="zoom-pill mono" title="Nivel de zoom actual">Z 7.0</span>
+    <span id="escala" class="mono">Escala 1:—</span>
+    <span class="sep" aria-hidden="true">·</span>
+    <span id="coord" class="mono">—</span>
+    <button type="button" id="btn-goto-coord" class="coord-btn" title="Ir a coordenadas Lat/Lon o copiar la posición actual" aria-expanded="false">Ir / Copiar</button>
+    <span id="msg" class="sr-msg" aria-live="polite"></span>
+  </footer>
 
+  <!-- 3. ISLA DINÁMICA SUPERIOR (Marca + Buscador IA Spotlight + Paleta de Comandos ⌘K) -->
+  <div id="top-island" class="lux-glass" role="banner">
+    <button type="button" id="btn-panel-mob" class="icon-btn mob-only" title="Abrir panel" aria-label="Alternar panel móvil">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+    </button>
+    <div class="island-brand">
+      <span class="live-dot" title="PostGIS + GeoServer en línea" aria-hidden="true"></span>
+      <h1>IGN 250 <span class="badge-lux">v5</span></h1>
+    </div>
+    <span class="island-sep" aria-hidden="true"></span>
+    <form id="ia-quick-bar" aria-label="Pregunta al mapa con IA">
+      <svg class="ic ia-spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
+      <input type="search" id="ia-quick-input" placeholder="Preguntá al mapa o buscá con ⌘K…" aria-label="Pregunta al mapa">
+      <button type="submit" id="ia-quick-go" class="on" title="Ejecutar consulta espacial">Ir</button>
+    </form>
+    <button type="button" id="btn-cmdk" class="cmdk-trigger tip-b" data-tip="Paleta de comandos (Ctrl+K)" aria-label="Abrir paleta de comandos">
+      <kbd>⌘K</kbd>
+    </button>
+  </div>
+
+  <!-- Notificaciones flotantes de cristal (Toast Stack) -->
+  <div id="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- 4. RAIL VERTICAL ORNAMENTAL (Izquierda — estilo visionOS) -->
+  <nav id="nav-rail" class="lux-glass" aria-label="Espacios de trabajo">
+    <button type="button" id="btn-panel" class="rail-btn rail-toggle tip-r" data-tip="Mostrar / ocultar panel" aria-label="Alternar panel lateral" aria-expanded="true">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+    </button>
+    <span class="rail-sep" aria-hidden="true"></span>
+    <button type="button" class="rail-btn on tip-r" data-rail="capas" data-tip="Capas del IGN (50)" aria-label="Capas">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+    </button>
+    <button type="button" class="rail-btn tip-r" data-rail="buscar" data-tip="Buscar localidad y stats" aria-label="Buscar">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    </button>
+    <button type="button" class="rail-btn tip-r" data-rail="analisis" data-tip="Análisis espacial (7 módulos)" aria-label="Análisis">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg>
+    </button>
+    <button type="button" class="rail-btn tip-r" data-rail="ia" data-tip="Chat espacial con IA" aria-label="Chat IA">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+    </button>
+    <button type="button" class="rail-btn tip-r" data-rail="resultados" data-tip="Datos y resultados" aria-label="Datos">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
+      <span id="rail-badge-res" class="rail-badge oculto">0</span>
+    </button>
+  </nav>
+
+  <!-- 5. DOCK MAGNÉTICO INFERIOR DE HERRAMIENTAS (efecto ola macOS/visionOS) -->
+  <header id="topbar" class="lux-glass" aria-label="Dock de herramientas">
     <nav id="tools" aria-label="Herramientas del mapa">
-      <button type="button" data-tool="nav" class="on tip-b" data-tip="Navegar (mover y zoom)" aria-label="Navegar">
+      <button type="button" data-tool="nav" class="on tip-t" data-tip="Navegar (mover y zoom)" aria-label="Navegar">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10V6a2 2 0 0 0-4 0v8l-1.5-1.5a2 2 0 0 0-2.8 2.8L7 21h9a4 4 0 0 0 4-4v-5a2 2 0 0 0-4 0"/></svg>
       </button>
-      <button type="button" data-tool="punto" class="tip-b" data-tip="Consulta gráfica por punto" aria-label="Consulta punto">
+      <button type="button" data-tool="punto" class="tip-t" data-tip="Consulta gráfica por punto" aria-label="Consulta punto">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
       </button>
-      <button type="button" data-tool="rect" class="tip-b" data-tip="Consulta por rectángulo (BBOX)" aria-label="Consulta rectángulo">
+      <button type="button" data-tool="rect" class="tip-t" data-tip="Consulta por rectángulo (BBOX)" aria-label="Consulta rectángulo">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1.5" stroke-dasharray="3 2"/></svg>
       </button>
-      <button type="button" data-tool="cercania" class="tip-b" data-tip="Consultar cercanía en metros reales" aria-label="Cercanía">
+      <button type="button" data-tool="cercania" class="tip-t" data-tip="Consultar cercanía en metros reales" aria-label="Cercanía">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>
       </button>
       <span class="t-sep" aria-hidden="true"></span>
-      <button type="button" data-tool="medir" class="tip-b" data-tip="Medir distancia (línea) o área (polígono)" aria-label="Medir">
+      <button type="button" data-tool="medir" class="tip-t" data-tip="Medir distancia (línea) o área (polígono)" aria-label="Medir">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.3 8.7 15.3 2.7a1 1 0 0 0-1.4 0L2.7 13.9a1 1 0 0 0 0 1.4l6 6a1 1 0 0 0 1.4 0L21.3 10.1a1 1 0 0 0 0-1.4Z"/><path d="m7.5 10.5 2 2M10.5 7.5l2 2M13.5 4.5l2 2"/></svg>
       </button>
-      <button type="button" id="btn-swipe-tool" class="tip-b" data-tip="Comparar 2 capas (cortina deslizable)" aria-label="Comparar capas">
+      <button type="button" id="btn-swipe-tool" class="tip-t" data-tip="Comparar 2 capas (cortina deslizable)" aria-label="Comparar capas">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="2" x2="12" y2="22"/><polyline points="8 10 6 12 8 14"/><polyline points="16 10 18 12 16 14"/></svg>
       </button>
       <span class="t-sep" aria-hidden="true"></span>
-      <button type="button" data-tool="simulador" class="tip-b" data-tip="Simulador de obra RN 11 (1–50 km)" aria-label="Simulador de obra">
+      <button type="button" data-tool="simulador" class="tip-t" data-tip="Simulador de obra RN 11 (1–50 km)" aria-label="Simulador de obra">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18M5 17l2-9h10l2 9M9 8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>
       </button>
-      <button type="button" data-tool="recorrido" class="tip-b" data-tip="Recorrido animado RN 11 (sur → norte)" aria-label="Recorrido RN 11">
+      <button type="button" data-tool="recorrido" class="tip-t" data-tip="Recorrido animado RN 11 (sur → norte)" aria-label="Recorrido RN 11">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H13a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h4.5"/></svg>
       </button>
       <span class="t-sep" aria-hidden="true"></span>
-      <button type="button" data-tool="agregar" class="tip-b" data-tip="Agregar observación en PostGIS (WFS-T)" aria-label="Agregar observación">
+      <button type="button" data-tool="agregar" class="tip-t" data-tip="Agregar observación en PostGIS (WFS-T)" aria-label="Agregar observación">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       </button>
-      <button type="button" id="limpiar" class="tip-b" data-tip="Limpiar selecciones, mediciones y capas temporales" aria-label="Limpiar">
+      <button type="button" id="limpiar" class="tip-t" data-tip="Limpiar selecciones, mediciones y capas temporales" aria-label="Limpiar">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
       </button>
     </nav>
 
-    <button type="button" id="btn-tools-col" class="icon-btn top-col-btn tip-b" data-tip="Contraer / expandir herramientas" aria-label="Colapsar barra de herramientas" aria-expanded="true">
+    <button type="button" id="btn-tools-col" class="icon-btn top-col-btn tip-t" data-tip="Contraer / expandir dock" aria-label="Colapsar barra de herramientas" aria-expanded="true">
       <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
     </button>
   </header>
 
-  <!-- Cápsula rápida de consulta en lenguaje natural (en la misma fila superior, expandible al enfocar) -->
-  <form id="ia-quick-bar" aria-label="Pregunta al mapa con IA">
-    <svg class="ic ia-spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
-    <input type="search" id="ia-quick-input" placeholder="Pregunta al mapa… (ej: Escuelas ≤500m de río)" aria-label="Pregunta al mapa">
-    <button type="submit" id="ia-quick-go" class="on" title="Ejecutar consulta espacial">Ir</button>
-  </form>
-
-  <!-- 3. Controles flotantes minimalistas a la derecha (con tooltips a la izquierda) -->
+  <!-- 6. CONTROLES FLOTANTES DERECHOS (Simétricos al rail izquierdo) -->
   <div id="map-controls" aria-label="Controles del mapa">
-    <div class="ctrl-group">
+    <div class="ctrl-group lux-glass">
       <button type="button" id="btn-zoom-in" class="icon-btn tip-l" data-tip="Acercar (+)" aria-label="Acercar">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       </button>
@@ -100,7 +147,7 @@
       </button>
     </div>
 
-    <div class="ctrl-group">
+    <div class="ctrl-group lux-glass">
       <div class="basemap-wrap">
         <button type="button" id="btn-basemap" class="icon-btn tip-l" data-tip="Mapa base y opacidad" aria-label="Selector de mapa base" aria-expanded="false">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
@@ -141,7 +188,7 @@
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
       </button>
 
-      <button type="button" id="btn-clean-ui" class="icon-btn tip-l" data-tip="Modo mapa limpio (oculta menús)" aria-label="Modo mapa limpio">
+      <button type="button" id="btn-clean-ui" class="icon-btn tip-l" data-tip="Modo inmersivo (oculta interfaz)" aria-label="Modo mapa limpio">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
       </button>
 
@@ -161,8 +208,8 @@
     </div>
   </div>
 
-  <!-- 4. Panel lateral izquierdo flotante y retráctil (estrictamente <= 320px) -->
-  <aside id="panel" aria-label="Panel de control">
+  <!-- 7. HOJA DE TRABAJO IZQUIERDA FLOTANTE Y RETRÁCTIL (<= 320px) -->
+  <aside id="panel" class="lux-glass" aria-label="Panel de control">
     <div class="sheet-grabber" aria-hidden="true"><span></span></div>
     <div class="panel-tabs panel-tabs-5" role="tablist">
       <button type="button" role="tab" data-tab="capas" aria-selected="true" class="tab on">
@@ -252,7 +299,7 @@
         <ul id="res-loc"></ul>
       </section>
 
-      <!-- Pestaña 3: Análisis (7 herramientas espaciales) -->
+      <!-- Pestaña 3: Análisis (7 módulos espaciales) -->
       <section class="tab-pane" data-pane="analisis">
         <div class="sub-tabs sub-tabs-wrap" role="tablist" aria-label="Herramientas de análisis">
           <button type="button" class="sub-tab on" data-sub="sim">Obra RN11</button>
@@ -509,8 +556,8 @@
     </div>
   </aside>
 
-  <!-- 5. Drawer lateral derecho de Atributos (limpio, retráctil, <= 320px, SIN popup gigante sobre el mapa) -->
-  <aside id="attr-drawer" class="cerrado" aria-label="Panel de atributos del elemento seleccionado" aria-hidden="true">
+  <!-- 8. INSPECTOR / DRAWER LATERAL DERECHO DE ATRIBUTOS (<= 320px, SIN popup en el mapa) -->
+  <aside id="attr-drawer" class="cerrado lux-glass" aria-label="Panel de atributos del elemento seleccionado" aria-hidden="true">
     <div class="sheet-grabber" aria-hidden="true"><span></span></div>
     <div class="ad-head">
       <div class="ad-title-wrap">
@@ -536,16 +583,7 @@
     </div>
   </aside>
 
-  <!-- 6. Barra inferior flotante (monoespaciada para escala y coordenadas) -->
-  <footer id="statusbar">
-    <span id="escala" class="mono">Escala 1:—</span>
-    <span class="sep" aria-hidden="true">·</span>
-    <span id="coord" class="mono">—</span>
-    <button type="button" id="btn-goto-coord" class="coord-btn" title="Ir a coordenadas Lat/Lon o copiar la posición actual" aria-expanded="false">Ir / Copiar</button>
-    <span id="msg"></span>
-  </footer>
-
-  <!-- Popover: Ir a Coordenadas / Copiar Lat-Lon -->
+  <!-- Popover: Ir a Coordenadas / Copiar Lat-Lon (despliega desde la telemetría superior izquierda) -->
   <div id="coord-popover" class="coord-pop oculto" role="dialog" aria-label="Ir a coordenadas y copiar Lat-Lon">
     <div class="pop-head">
       <strong>Ir a coordenadas / Copiar</strong>
@@ -584,8 +622,8 @@
     <button type="button" id="ctx-cercania" role="menuitem">Consultar cercanía aquí</button>
   </div>
 
-  <!-- 7. Widget flotante de Leyendas activas (retráctil y acoplable) -->
-  <section id="legend-dock" aria-label="Leyendas activas">
+  <!-- 9. WIDGET FLOTANTE DE LEYENDAS ACTIVAS -->
+  <section id="legend-dock" class="lux-glass" aria-label="Leyendas activas">
     <div class="leg-head">
       <strong id="leg-titulo">Leyendas (0)</strong>
       <div class="leg-acts">
@@ -596,8 +634,8 @@
     <div id="leg-body"></div>
   </section>
 
-  <!-- 8. Cápsula compacta de selección activa -->
-  <div id="sel-visual-bar" class="oculto" role="region" aria-label="Elementos seleccionados en el mapa">
+  <!-- 10. CÁPSULA LIVE ACTIVITY DE SELECCIÓN ACTIVA (bajo la Isla Dinámica) -->
+  <div id="sel-visual-bar" class="oculto lux-glass" role="region" aria-label="Elementos seleccionados en el mapa">
     <span class="sel-dot" aria-hidden="true"></span>
     <strong id="sel-vis-cnt">0 seleccionados</strong>
     <div class="sel-nav">
@@ -612,11 +650,11 @@
     <button type="button" id="sel-clear-btn" title="Limpiar selección" aria-label="Limpiar selección">×</button>
   </div>
 
-  <!-- Contenedor oculto de compatibilidad para overlay (reemplazado por #attr-drawer) -->
+  <!-- Contenedor oculto de compatibilidad -->
   <div id="sel-popup" class="oculto" aria-hidden="true"></div>
 
-  <!-- 9. Comparador visual de capas (Swipe Slider) -->
-  <div id="swipe-bar" class="oculto" role="region" aria-label="Comparador visual de capas">
+  <!-- 11. COMPARADOR VISUAL DE CAPAS (Swipe Slider) -->
+  <div id="swipe-bar" class="oculto lux-glass" role="region" aria-label="Comparador visual de capas">
     <span class="sw-lbl">Izq:</span>
     <select id="swipe-izq" aria-label="Capa izquierda"></select>
     <button type="button" id="swipe-swap" title="Intercambiar capas izquierda y derecha">⇄</button>
@@ -636,6 +674,24 @@
 
 <!-- Lámina de impresión / exportación PDF -->
 <section id="print-sheet" aria-hidden="true"></section>
+
+<!-- Paleta de Comandos Spotlight (Ctrl+K / ⌘K) -->
+<dialog id="dlg-cmdk" aria-label="Paleta de comandos espaciales">
+  <div class="cmdk-box">
+    <div class="cmdk-head">
+      <svg class="ic cmdk-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="search" id="cmdk-input" placeholder="Buscá capas, herramientas, lugares o escribí una pregunta espacial…" autocomplete="off" aria-label="Buscar comando o capa">
+      <button type="button" id="cmdk-close" class="dash-close" title="Cerrar (Esc)" aria-label="Cerrar paleta">×</button>
+    </div>
+    <div id="cmdk-list" class="cmdk-list" role="listbox"></div>
+    <div class="cmdk-foot">
+      <span><kbd>↑</kbd><kbd>↓</kbd> navegar</span>
+      <span><kbd>↵</kbd> ejecutar</span>
+      <span><kbd>Esc</kbd> cerrar</span>
+      <span class="cmdk-meta mono">50 capas · 29 funciones</span>
+    </div>
+  </div>
+</dialog>
 
 <dialog id="dlg-reporte">
   <form method="dialog" id="frm-reporte">
@@ -795,7 +851,8 @@
   </form>
 </dialog>
 <script src="lib/ol.js"></script>
-<script src="app.js?v=4.2"></script>
-<script src="v3.js?v=4.2"></script>
+<script src="app.js?v=5.0"></script>
+<script src="v3.js?v=5.0"></script>
+<script src="v5-ux.js?v=5.0"></script>
 </body>
 </html>

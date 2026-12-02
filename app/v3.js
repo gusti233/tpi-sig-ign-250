@@ -1272,10 +1272,10 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
   let selSyncTimer = null;
 
   function paddingLibreMapa() {
-    if (window.innerWidth <= 700) return [84, 24, Math.round(window.innerHeight * 0.46), 24];
+    if (window.innerWidth <= 700) return [84, 24, Math.round(window.innerHeight * 0.48), 24];
     const panelAbierto = !document.body.classList.contains('panel-cerrado');
     const drawerAbierto = document.body.classList.contains('drawer-abierto');
-    return [76, drawerAbierto ? 388 : 76, 76, panelAbierto ? 336 : 44];
+    return [84, drawerAbierto ? 396 : 80, 92, panelAbierto ? 404 : 84];
   }
 
   function abrirAttrDrawer() {
