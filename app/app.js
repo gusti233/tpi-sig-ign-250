@@ -68,7 +68,7 @@
     { id: 'puente_red_vial_puntos', titulo: 'Puentes', tema: 'transporte', on: true },
     { id: 'observaciones', titulo: 'Observaciones (editable)', tema: 'analisis', on: true },
   ];
-  const OCULTAR = /^(igds_|cell_name|rotation|group$|geom$|gid$|fuente|operador|dataset|fclass|responsabl|cargo|progreso|t_act|coord$|sp$|datum|ac$|signo|escala$|precisi)/i;
+  const OCULTAR = /^(_|igds_|cell_name|rotation|group$|geom$|gid$|fuente|operador|dataset|fclass|responsabl|cargo|progreso|t_act|coord$|sp$|datum|ac$|signo|escala$|precisi)/i;
 
   const $ = (s) => document.querySelector(s);
   const msg = (t) => { $('#msg').textContent = t || ''; };
@@ -453,10 +453,10 @@
       li.dataset.busq = norm(`${c.titulo} ${c.id} ${t.titulo}`);
       li.innerHTML = `<div class="fila"><input type="checkbox" id="c-${c.id}" ${c.on ? 'checked' : ''}>
         <label for="c-${c.id}">${esc(c.titulo)}</label>
-        <button type="button" class="tabb" title="Ver tabla SQL de entidades y exportar">Tabla</button>
+        <div class="fila-ops"><button type="button" class="tabb" title="Ver tabla SQL de entidades y exportar">Tabla</button>
         <button type="button" class="verb" title="Ver elementos visibles en el mapa">Ver</button>
         <button type="button" class="opb" title="Ajustar opacidad de la capa">100%</button>
-        <button type="button" class="leyb" title="Mostrar la leyenda">Leyenda</button></div>
+        <button type="button" class="leyb" title="Mostrar la leyenda">Leyenda</button></div></div>
         <div class="op-box"><input type="range" min="10" max="100" step="5" value="100" aria-label="Opacidad de ${esc(c.titulo)}"><span>100%</span></div>
         <div class="ley"></div>`;
       ul.appendChild(li);
@@ -840,10 +840,12 @@
       const d = document.createElement('div'); d.className = 'grp';
       d.innerHTML = `<h4>${esc(g.capa.titulo)} (${g.total && g.total > g.features.length ? g.features.length + ' de ' + g.total : g.features.length})</h4>`;
       g.features.forEach((f, i) => {
+        f.set('_capa_id', g.capa.id);
+        f.set('_capa_titulo', g.capa.titulo);
         n++; sel.addFeature(f);
         const p = f.getProperties();
         const filas = Object.keys(p).filter((k) => k !== f.getGeometryName() && !OCULTAR.test(k) && p[k] !== null && p[k] !== '').map((k) => `<tr><td>${esc(k)}</td><td>${esc(p[k])}</td></tr>`).join('');
-        const nombre = p.nombre || p.nro_ruta || p.provincia || p.franja || `#${i + 1}`;
+        const nombre = p.nombre || p.nro_ruta || p.provincia || p.franja || p.tipo || `${g.capa.titulo} #${i + 1}`;
         const det = document.createElement('details'); det.className = 'feat';
         det.innerHTML = `<summary>${esc(nombre)}</summary><table>${filas}</table>`;
         if (g.capa.id === 'localidades') {
@@ -870,9 +872,13 @@
           }
         }
         det.addEventListener('toggle', () => {
-          if (!det.open || !f.getGeometry()) return;
-          const ext = f.getGeometry().getExtent();
-          if (!ol.extent.isEmpty(ext)) map.getView().fit(ext, { maxZoom: 13, padding: [40, 40, 40, 40], duration: 300 });
+          if (!det.open) return;
+          if (window.__tpi && window.__tpi.abrirAttrFeature) {
+            window.__tpi.abrirAttrFeature(f, true);
+          } else if (f.getGeometry()) {
+            const ext = f.getGeometry().getExtent();
+            if (!ol.extent.isEmpty(ext)) map.getView().fit(ext, { maxZoom: 13, padding: [40, 40, 40, 40], duration: 300 });
+          }
         });
         d.appendChild(det);
       });
@@ -881,6 +887,9 @@
     if (!n) cont.innerHTML = `<p class="hint">Sin elementos en la consulta por ${modo}.</p>`;
     actualizarBadgeResultados(n);
     setTab('resultados', true);
+    if (modo === 'punto' && n > 0 && window.__tpi && window.__tpi.enfocarElementoSeleccionado) {
+      window.__tpi.enfocarElementoSeleccionado(0, false);
+    }
     msg(n ? `${n} elemento(s) encontrado(s)` : '');
   }
 
@@ -1485,6 +1494,7 @@
     setCoordFmt: (f) => { coordFmt = f === 'gms' ? 'gms' : 'dec'; },
     moverCapa, aplicarOrdenCapas, getOrdenCapas: () => [...ordenCapas],
     verElementosVisibles, mostrar, activar, buscarLocalidad, consultarCercania, simularObra,
+    iniciarEdicion, confirmarBorrado,
     actualizarContadores, renderOrdenCapas, actualizarBadgeResultados,
   };
 })();

@@ -63,7 +63,9 @@
   if (btnCleanUi) btnCleanUi.addEventListener('click', () => setMapaLimpio(true));
   if (btnRestoreUi) btnRestoreUi.addEventListener('click', () => setMapaLimpio(false));
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && document.body.classList.contains('mapa-limpio')) setMapaLimpio(false);
+    if (e.key !== 'Escape') return;
+    if (document.body.classList.contains('mapa-limpio')) setMapaLimpio(false);
+    else if (typeof cerrarPopupSeleccion === 'function' && document.body.classList.contains('drawer-abierto')) cerrarPopupSeleccion();
   });
 
   // =========================================================================
@@ -1189,7 +1191,7 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     if (!legBody) return;
     const orden = T.getOrdenCapas ? T.getOrdenCapas() : CAPAS.map((c) => c.id);
     const activas = [...orden].reverse().filter((id) => capas[id] && capas[id].getVisible());
-    if (legTitulo) legTitulo.textContent = `Leyendas activas (${activas.length})`;
+    if (legTitulo) legTitulo.textContent = `Leyendas (${activas.length})`;
     if (!forzar && legendDock && (legendDock.classList.contains('oculto') || legendDock.classList.contains('minimizado'))) return;
     const zoomBucket = Math.round((view.getZoom() || 7) * 2);
     const firma = `${zoomBucket}|${activas.join(',')}`;
@@ -1244,7 +1246,7 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
   renderLeyendasActivas(true);
 
   // =========================================================================
-  // 10. VISOR VISUAL DE ELEMENTOS SELECCIONADOS + POPUP EN EL MAPA
+  // 10. DRAWER LATERAL DE ATRIBUTOS + RESALTADO EN EL MAPA (SIN POPUPS GIGANTES)
   // =========================================================================
   const focusSrc = new ol.source.Vector();
   const focusLayer = new ol.layer.Vector({
@@ -1263,22 +1265,33 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
   map.addLayer(focusLayer);
 
   const selBar = $('#sel-visual-bar');
-  const selPopupEl = $('#sel-popup');
-  const selOverlay = new ol.Overlay({
-    element: selPopupEl,
-    offset: [0, -14],
-    positioning: 'bottom-center',
-    autoPan: { animation: { duration: 220 } },
-  });
-  map.addOverlay(selOverlay);
+  const attrDrawer = $('#attr-drawer');
+  const adExtra = $('#ad-extra-ops');
 
   let selIdxActual = -1;
   let selSyncTimer = null;
 
+  function paddingLibreMapa() {
+    if (window.innerWidth <= 700) return [84, 24, Math.round(window.innerHeight * 0.46), 24];
+    const panelAbierto = !document.body.classList.contains('panel-cerrado');
+    const drawerAbierto = document.body.classList.contains('drawer-abierto');
+    return [76, drawerAbierto ? 388 : 76, 76, panelAbierto ? 336 : 44];
+  }
+
+  function abrirAttrDrawer() {
+    if (!attrDrawer) return;
+    attrDrawer.classList.remove('cerrado');
+    attrDrawer.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('drawer-abierto');
+  }
+
   function cerrarPopupSeleccion() {
     focusSrc.clear();
-    if (selPopupEl) selPopupEl.classList.add('oculto');
-    selOverlay.setPosition(undefined);
+    if (attrDrawer) {
+      attrDrawer.classList.add('cerrado');
+      attrDrawer.setAttribute('aria-hidden', 'true');
+    }
+    document.body.classList.remove('drawer-abierto');
   }
 
   function actualizarBarraSeleccion() {
@@ -1289,52 +1302,130 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     if (n === 0) {
       selIdxActual = -1;
       if ($('#sel-idx')) $('#sel-idx').textContent = '—';
+      if ($('#ad-counter')) $('#ad-counter').textContent = '0 / 0';
       cerrarPopupSeleccion();
       return;
     }
     if (selIdxActual >= n) selIdxActual = 0;
-    if ($('#sel-idx')) $('#sel-idx').textContent = selIdxActual >= 0 ? `${selIdxActual + 1} / ${n}` : `— / ${n}`;
+    const lbl = selIdxActual >= 0 ? `${selIdxActual + 1} / ${n}` : `— / ${n}`;
+    if ($('#sel-idx')) $('#sel-idx').textContent = lbl;
+    if ($('#ad-counter')) $('#ad-counter').textContent = lbl;
   }
 
-  function mostrarPopupDeFeature(f) {
-    if (!f || !selPopupEl) return;
+  function mostrarPopupDeFeature(f, hacerZoom = true) {
+    if (!f || !attrDrawer) return;
     focusSrc.clear();
     focusSrc.addFeature(f.clone());
+    const feats = sel.getFeatures();
     const p = f.getProperties();
     const ocultar = T.OCULTAR || /^$/;
-    const titulo = p.nombre || p.nro_ruta || p.provincia || p.franja || p.categoria || p.capa || 'Elemento seleccionado';
+    const cat = p._capa_titulo || p.capa || p.categoria || p.tipo || 'Elemento seleccionado';
+    const titulo = p.nombre || p.nro_ruta || p.provincia || p.franja || p.tipo || p.clase || p.objeto || p._capa_titulo || p.capa || 'Elemento seleccionado';
+    if ($('#ad-cat')) $('#ad-cat').textContent = String(cat);
     if ($('#sp-titulo')) $('#sp-titulo').textContent = String(titulo);
-    const filas = Object.keys(p)
-      .filter((k) => k !== f.getGeometryName() && !ocultar.test(k) && p[k] !== null && p[k] !== '')
-      .slice(0, 8)
-      .map((k) => `<tr><td>${esc(k)}</td><td>${esc(p[k])}</td></tr>`)
-      .join('');
-    if ($('#sp-body')) $('#sp-body').innerHTML = filas ? `<table>${filas}</table>` : '<p class="hint">Sin atributos adicionales.</p>';
+    const total = Math.max(feats.length, 1);
+    const pos = selIdxActual >= 0 ? selIdxActual + 1 : 1;
+    if ($('#ad-counter')) $('#ad-counter').textContent = `${pos} / ${total}`;
+    if ($('#sel-idx')) $('#sel-idx').textContent = `${pos} / ${total}`;
+
+    const claves = Object.keys(p).filter((k) => k !== f.getGeometryName() && !ocultar.test(k) && p[k] !== null && p[k] !== '');
+    const filas = claves.map((k) => {
+      const val = typeof p[k] === 'number' && Math.abs(p[k]) >= 1000 ? p[k].toLocaleString('es-AR') : p[k];
+      return `<tr><td>${esc(k.replace(/_/g, ' '))}</td><td>${esc(val)}</td></tr>`;
+    }).join('');
     const geom = f.getGeometry();
+    let geomFila = '';
     if (geom) {
+      const gType = geom.getType();
       const ext = geom.getExtent();
       if (!ol.extent.isEmpty(ext)) {
-        const centro = ol.extent.getCenter(ext);
-        selPopupEl.classList.remove('oculto');
-        selOverlay.setPosition(centro);
-        view.fit(ext, { maxZoom: 14, padding: [70, 70, 70, 70], duration: 300 });
+        const [lon, lat] = ol.proj.toLonLat(ol.extent.getCenter(ext));
+        geomFila += `<tr><td>ubicación</td><td class="mono">${lat.toFixed(5)}, ${lon.toFixed(5)}</td></tr>`;
+      }
+      if (/LineString/i.test(gType)) {
+        const len = ol.sphere.getLength(geom, { projection: view.getProjection() });
+        if (len > 0) geomFila += `<tr><td>longitud</td><td class="mono">${esc(formatear(len))}</td></tr>`;
+      } else if (/Polygon/i.test(gType)) {
+        const area = ol.sphere.getArea(geom, { projection: view.getProjection() });
+        if (area > 0) {
+          const aTxt = area >= 1e6 ? `${(area / 1e6).toFixed(2).replace('.', ',')} km²` : (area >= 1e4 ? `${(area / 1e4).toFixed(2).replace('.', ',')} ha` : `${Math.round(area)} m²`);
+          geomFila += `<tr><td>superficie</td><td class="mono">${esc(aTxt)}</td></tr>`;
+        }
+      }
+    }
+    if ($('#sp-body')) {
+      $('#sp-body').innerHTML = (filas || geomFila)
+        ? `<table>${filas}${geomFila}</table>`
+        : '<p class="hint">Sin atributos adicionales.</p>';
+    }
+
+    // Acciones contextuales en el Drawer según la capa (Localidades / Observaciones)
+    if (adExtra) {
+      adExtra.innerHTML = '';
+      const esLoc = p._capa_id === 'localidades' || (p.canthab != null && (p.gid || String(f.getId() || '').startsWith('localidades.')));
+      const esObs = p._capa_id === 'observaciones' || String(f.getId() || '').startsWith('observaciones.');
+      if (esLoc) {
+        const gid = p.gid || (f.getId() && String(f.getId()).split('.').pop());
+        if (gid && /^\d+$/.test(String(gid))) {
+          const bDash = document.createElement('button');
+          bDash.type = 'button'; bDash.className = 'on'; bDash.textContent = 'Dashboard espacial';
+          bDash.addEventListener('click', () => abrirDashboardLocalidad(Number(gid)));
+          adExtra.appendChild(bDash);
+        }
+        if (geom) {
+          const bCerc = document.createElement('button');
+          bCerc.type = 'button'; bCerc.textContent = 'Cercanos';
+          bCerc.addEventListener('click', () => {
+            const [lon, lat] = ol.proj.toLonLat(ol.extent.getCenter(geom.getExtent()));
+            if (T.consultarCercania) T.consultarCercania(lon, lat, String(titulo));
+          });
+          adExtra.appendChild(bCerc);
+        }
+      } else if (esObs) {
+        const fid = f.getId() || (p.gid != null ? `observaciones.${p.gid}` : null);
+        if (fid && T.iniciarEdicion && T.confirmarBorrado) {
+          const bEd = document.createElement('button');
+          bEd.type = 'button'; bEd.textContent = 'Editar';
+          bEd.addEventListener('click', () => T.iniciarEdicion(f, fid));
+          const bDel = document.createElement('button');
+          bDel.type = 'button'; bDel.className = 'peligro'; bDel.textContent = 'Borrar';
+          bDel.addEventListener('click', () => T.confirmarBorrado(fid, String(titulo), null));
+          adExtra.appendChild(bEd);
+          adExtra.appendChild(bDel);
+        }
+      }
+      adExtra.classList.toggle('oculto', adExtra.children.length === 0);
+    }
+
+    abrirAttrDrawer();
+    if (hacerZoom && geom) {
+      const ext = geom.getExtent();
+      if (!ol.extent.isEmpty(ext)) {
+        view.fit(ext, { maxZoom: 14, padding: paddingLibreMapa(), duration: 300 });
       }
     }
   }
 
-  function enfocarElementoSeleccionado(idx) {
+  function enfocarElementoSeleccionado(idx, hacerZoom = true) {
     const feats = sel.getFeatures();
     if (!feats.length) return;
     selIdxActual = ((idx % feats.length) + feats.length) % feats.length;
-    if ($('#sel-idx')) $('#sel-idx').textContent = `${selIdxActual + 1} / ${feats.length}`;
-    mostrarPopupDeFeature(feats[selIdxActual]);
+    mostrarPopupDeFeature(feats[selIdxActual], hacerZoom);
+  }
+
+  function abrirAttrFeature(f, hacerZoom = true) {
+    if (!f) return;
+    const feats = sel.getFeatures();
+    const idx = feats.indexOf(f);
+    selIdxActual = idx >= 0 ? idx : 0;
+    mostrarPopupDeFeature(f, hacerZoom);
   }
 
   function enfocarTodosSeleccionados() {
     const feats = sel.getFeatures();
     if (!feats.length) { msg('No hay elementos seleccionados'); return; }
     const ext = sel.getExtent();
-    if (!ol.extent.isEmpty(ext)) view.fit(ext, { maxZoom: 13, padding: [60, 60, 60, 60], duration: 320 });
+    if (!ol.extent.isEmpty(ext)) view.fit(ext, { maxZoom: 13, padding: paddingLibreMapa(), duration: 320 });
     msg(`Enfocando ${feats.length} elemento(s) seleccionado(s)`);
   }
 
@@ -1346,18 +1437,38 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
   sel.on('removefeature', programarSyncSeleccion);
   sel.on('clear', () => { selIdxActual = -1; actualizarBarraSeleccion(); });
 
-  $('#sel-prev')?.addEventListener('click', () => enfocarElementoSeleccionado(selIdxActual <= 0 ? sel.getFeatures().length - 1 : selIdxActual - 1));
-  $('#sel-next')?.addEventListener('click', () => enfocarElementoSeleccionado(selIdxActual < 0 ? 0 : selIdxActual + 1));
+  const irAnterior = () => enfocarElementoSeleccionado(selIdxActual <= 0 ? sel.getFeatures().length - 1 : selIdxActual - 1, true);
+  const irSiguiente = () => enfocarElementoSeleccionado(selIdxActual < 0 ? 0 : selIdxActual + 1, true);
+  const limpiarSelTotal = () => { sel.clear(); cerrarPopupSeleccion(); msg('Selección limpiada'); };
+
+  $('#sel-prev')?.addEventListener('click', irAnterior);
+  $('#sel-next')?.addEventListener('click', irSiguiente);
+  $('#sel-open-drawer')?.addEventListener('click', () => enfocarElementoSeleccionado(selIdxActual >= 0 ? selIdxActual : 0, true));
   $('#sel-fit')?.addEventListener('click', enfocarTodosSeleccionados);
   $('#sel-exp-csv')?.addEventListener('click', () => exportarSeleccion('csv'));
   $('#sel-exp-json')?.addEventListener('click', () => exportarSeleccion('geojson'));
-  $('#sel-clear-btn')?.addEventListener('click', () => { sel.clear(); cerrarPopupSeleccion(); msg('Selección limpiada'); });
+  $('#sel-clear-btn')?.addEventListener('click', limpiarSelTotal);
+
+  $('#ad-prev')?.addEventListener('click', irAnterior);
+  $('#ad-next')?.addEventListener('click', irSiguiente);
+  $('#ad-zoom')?.addEventListener('click', () => {
+    const feats = sel.getFeatures();
+    const f = feats[selIdxActual >= 0 ? selIdxActual : 0];
+    if (f && f.getGeometry()) {
+      const ext = f.getGeometry().getExtent();
+      if (!ol.extent.isEmpty(ext)) view.fit(ext, { maxZoom: 14, padding: paddingLibreMapa(), duration: 300 });
+    }
+  });
+  $('#ad-csv')?.addEventListener('click', () => exportarSeleccion('csv'));
+  $('#ad-geojson')?.addEventListener('click', () => exportarSeleccion('geojson'));
+  $('#ad-clear')?.addEventListener('click', limpiarSelTotal);
   $('#sp-cerrar')?.addEventListener('click', cerrarPopupSeleccion);
+
   $('#btn-res-fit')?.addEventListener('click', enfocarTodosSeleccionados);
   $('#btn-res-csv')?.addEventListener('click', () => exportarSeleccion('csv'));
   $('#btn-res-geojson')?.addEventListener('click', () => exportarSeleccion('geojson'));
 
-  // Clic directo sobre un elemento resaltado en el mapa (en modo navegar) abre su popup visual
+  // Clic directo sobre un elemento resaltado en el mapa (en modo navegar) abre el Drawer de atributos
   map.on('singleclick', (ev) => {
     if (esperandoPinInfra) return;
     const navOn = document.querySelector('#tools button[data-tool="nav"]')?.classList.contains('on');
@@ -1367,7 +1478,7 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
       const idx = sel.getFeatures().indexOf(hit);
       if (idx >= 0) selIdxActual = idx;
       actualizarBarraSeleccion();
-      mostrarPopupDeFeature(hit);
+      mostrarPopupDeFeature(hit, true);
     }
   });
 
@@ -2165,6 +2276,9 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     exportarTablaCapa,
     enfocarElementoSeleccionado,
     enfocarTodosSeleccionados,
+    abrirAttrDrawer,
+    cerrarAttrDrawer: cerrarPopupSeleccion,
+    abrirAttrFeature,
     toggleSwipe,
     setPosicionSwipe,
     activarMapaCalor,

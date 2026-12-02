@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>SIG IGN 250 — Visor Web v3</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%276%27 fill=%27%231f4e9c%27/%3E%3C/svg%3E">
+<title>SIG IGN 250 — Visor Web v4</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%276%27 fill=%27%232563eb%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="lib/ol.css">
-<link rel="stylesheet" href="style.css?v=3.6">
+<link rel="stylesheet" href="style.css?v=4.1">
 </head>
 <body>
 <div id="app">
-  <!-- Mapa a pantalla completa -->
+  <!-- 1. Mapa 100vw x 100vh (Map-First) -->
   <div id="mapa" role="application" aria-label="Mapa interactivo SIG IGN 250">
     <div id="barra-edicion" class="oculto">
       <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
@@ -21,102 +21,94 @@
     </div>
   </div>
 
-  <!-- Botón flotante para restaurar todos los menús en Modo Mapa Limpio -->
+  <!-- Botón flotante para restaurar menús en Modo Mapa Limpio -->
   <button type="button" id="btn-restore-ui" class="oculto" title="Mostrar nuevamente los menús (Esc)">
     <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
     <span>Mostrar menús</span>
   </button>
 
-  <!-- Barra superior flotante (colapsable) -->
+  <!-- 2. Barra de herramientas superior compacta y minimalista (icon-first + tooltips) -->
   <header id="topbar">
     <div class="brand">
-      <button type="button" id="btn-panel" class="icon-btn" title="Mostrar u ocultar panel lateral" aria-label="Alternar panel lateral" aria-expanded="true">
+      <button type="button" id="btn-panel" class="icon-btn tip-bl" data-tip="Mostrar / ocultar panel lateral" aria-label="Alternar panel lateral" aria-expanded="true">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
       </button>
       <div class="brand-txt">
-        <h1>SIG IGN 250 <span class="badge-v2">v3</span></h1>
-        <small>Chaco · RN 11 · Grupo 6</small>
+        <h1>SIG IGN 250 <span class="badge-v2">v4</span></h1>
       </div>
     </div>
 
     <nav id="tools" aria-label="Herramientas del mapa">
-      <button type="button" data-tool="nav" class="on" title="Mover y hacer zoom (Navegar)">
+      <button type="button" data-tool="nav" class="on tip-b" data-tip="Navegar (mover y zoom)" aria-label="Navegar">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10V6a2 2 0 0 0-4 0v8l-1.5-1.5a2 2 0 0 0-2.8 2.8L7 21h9a4 4 0 0 0 4-4v-5a2 2 0 0 0-4 0"/></svg>
-        <span>Navegar</span>
       </button>
-      <button type="button" data-tool="punto" title="Consulta gráfica por punto">
+      <button type="button" data-tool="punto" class="tip-b" data-tip="Consulta gráfica por punto" aria-label="Consulta punto">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-        <span>Punto</span>
       </button>
-      <button type="button" data-tool="rect" title="Consulta gráfica por rectángulo">
+      <button type="button" data-tool="rect" class="tip-b" data-tip="Consulta por rectángulo (BBOX)" aria-label="Consulta rectángulo">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1.5" stroke-dasharray="3 2"/></svg>
-        <span>Rectángulo</span>
       </button>
-      <button type="button" data-tool="medir" title="Medir distancias en el mapa">
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.3 8.7 15.3 2.7a1 1 0 0 0-1.4 0L2.7 13.9a1 1 0 0 0 0 1.4l6 6a1 1 0 0 0 1.4 0L21.3 10.1a1 1 0 0 0 0-1.4Z"/><path d="m7.5 10.5 2 2M10.5 7.5l2 2M13.5 4.5l2 2"/></svg>
-        <span>Medir</span>
-      </button>
-      <button type="button" data-tool="cercania" title="Consultar cercanía en metros reales haciendo clic en el mapa">
+      <button type="button" data-tool="cercania" class="tip-b" data-tip="Consultar cercanía en metros reales" aria-label="Cercanía">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>
-        <span>Cercanía</span>
       </button>
-      <button type="button" data-tool="simulador" title="Simular obra sobre un tramo de la RN 11">
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18M5 17l2-9h10l2 9M9 8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>
-        <span>Simulador</span>
+      <span class="t-sep" aria-hidden="true"></span>
+      <button type="button" data-tool="medir" class="tip-b" data-tip="Medir distancia (línea) o área (polígono)" aria-label="Medir">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.3 8.7 15.3 2.7a1 1 0 0 0-1.4 0L2.7 13.9a1 1 0 0 0 0 1.4l6 6a1 1 0 0 0 1.4 0L21.3 10.1a1 1 0 0 0 0-1.4Z"/><path d="m7.5 10.5 2 2M10.5 7.5l2 2M13.5 4.5l2 2"/></svg>
       </button>
-      <button type="button" data-tool="recorrido" title="Recorrido animado de la RN 11 de sur a norte">
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H13a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h4.5"/></svg>
-        <span>Recorrido</span>
-      </button>
-      <button type="button" data-tool="agregar" title="Agregar un elemento nuevo a Observaciones (WFS-T)">
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-        <span>Agregar</span>
-      </button>
-      <button type="button" id="btn-swipe-tool" title="Comparar visualmente dos capas con deslizador (cortina)">
+      <button type="button" id="btn-swipe-tool" class="tip-b" data-tip="Comparar 2 capas (cortina deslizable)" aria-label="Comparar capas">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="2" x2="12" y2="22"/><polyline points="8 10 6 12 8 14"/><polyline points="16 10 18 12 16 14"/></svg>
-        <span>Comparar</span>
       </button>
-      <button type="button" id="limpiar" title="Limpiar selección y mediciones">
+      <span class="t-sep" aria-hidden="true"></span>
+      <button type="button" data-tool="simulador" class="tip-b" data-tip="Simulador de obra RN 11 (1–50 km)" aria-label="Simulador de obra">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18M5 17l2-9h10l2 9M9 8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>
+      </button>
+      <button type="button" data-tool="recorrido" class="tip-b" data-tip="Recorrido animado RN 11 (sur → norte)" aria-label="Recorrido RN 11">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H13a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h4.5"/></svg>
+      </button>
+      <span class="t-sep" aria-hidden="true"></span>
+      <button type="button" data-tool="agregar" class="tip-b" data-tip="Agregar observación en PostGIS (WFS-T)" aria-label="Agregar observación">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button type="button" id="limpiar" class="tip-b" data-tip="Limpiar selecciones, mediciones y capas temporales" aria-label="Limpiar">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
-        <span>Limpiar</span>
       </button>
     </nav>
 
-    <button type="button" id="btn-tools-col" class="icon-btn top-col-btn" title="Colapsar o expandir barra de herramientas" aria-label="Colapsar barra de herramientas" aria-expanded="true">
+    <button type="button" id="btn-tools-col" class="icon-btn top-col-btn tip-b" data-tip="Contraer / expandir herramientas" aria-label="Colapsar barra de herramientas" aria-expanded="true">
       <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
     </button>
   </header>
 
-  <!-- Barra rápida de consulta en lenguaje natural ("Pregunta al mapa...") -->
+  <!-- Cápsula rápida de consulta en lenguaje natural (en la misma fila superior, expandible al enfocar) -->
   <form id="ia-quick-bar" aria-label="Pregunta al mapa con IA">
     <svg class="ic ia-spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
-    <input type="search" id="ia-quick-input" placeholder="Pregunta al mapa… ej: Escuelas a menos de 500 m de un río en Chaco" aria-label="Pregunta al mapa">
-    <button type="submit" id="ia-quick-go" class="on">Consultar</button>
+    <input type="search" id="ia-quick-input" placeholder="Pregunta al mapa… (ej: Escuelas ≤500m de río)" aria-label="Pregunta al mapa">
+    <button type="submit" id="ia-quick-go" class="on" title="Ejecutar consulta espacial">Ir</button>
   </form>
 
-  <!-- Controles rápidos flotantes a la derecha -->
+  <!-- 3. Controles flotantes minimalistas a la derecha (con tooltips a la izquierda) -->
   <div id="map-controls" aria-label="Controles del mapa">
     <div class="ctrl-group">
-      <button type="button" id="btn-zoom-in" class="icon-btn" title="Acercar" aria-label="Acercar">
+      <button type="button" id="btn-zoom-in" class="icon-btn tip-l" data-tip="Acercar (+)" aria-label="Acercar">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       </button>
-      <button type="button" id="btn-zoom-out" class="icon-btn" title="Alejar" aria-label="Alejar">
+      <button type="button" id="btn-zoom-out" class="icon-btn tip-l" data-tip="Alejar (−)" aria-label="Alejar">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>
       </button>
-      <button type="button" id="btn-home" class="icon-btn" title="Volver a vista inicial (Chaco)" aria-label="Volver a vista inicial">
+      <button type="button" id="btn-home" class="icon-btn tip-l" data-tip="Vista inicial (Chaco)" aria-label="Volver a vista inicial">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
       </button>
     </div>
 
     <div class="ctrl-group">
       <div class="basemap-wrap">
-        <button type="button" id="btn-basemap" class="icon-btn" title="Cambiar mapa base" aria-label="Selector de mapa base" aria-expanded="false">
+        <button type="button" id="btn-basemap" class="icon-btn tip-l" data-tip="Mapa base y opacidad" aria-label="Selector de mapa base" aria-expanded="false">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
         </button>
         <div id="basemap-menu" class="popover oculto" role="dialog" aria-label="Mapa base">
           <div class="pop-head">
             <strong>Mapa base</strong>
-            <span id="base-op-val">60%</span>
+            <span id="base-op-val" class="mono">60%</span>
           </div>
           <div class="basemap-grid" id="basemap-opts">
             <button type="button" data-base="osm" class="bm-opt on">
@@ -141,35 +133,35 @@
         </div>
       </div>
 
-      <button type="button" id="btn-export-pdf" class="icon-btn" title="Exportar mapa y reporte listo para imprimir (PDF)" aria-label="Exportar reporte PDF">
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-      </button>
-
-      <button type="button" id="btn-toggle-legend" class="icon-btn on" title="Mostrar u ocultar panel de leyendas activas" aria-label="Leyendas activas">
+      <button type="button" id="btn-toggle-legend" class="icon-btn on tip-l" data-tip="Leyendas activas" aria-label="Leyendas activas">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><rect x="3" y="4.5" width="3" height="3" rx=".5"/><rect x="3" y="10.5" width="3" height="3" rx=".5"/><rect x="3" y="16.5" width="3" height="3" rx=".5"/></svg>
       </button>
 
-      <button type="button" id="btn-clean-ui" class="icon-btn" title="Ocultar todos los menús para ver el 100% del mapa" aria-label="Modo mapa limpio">
+      <button type="button" id="btn-export-pdf" class="icon-btn tip-l" data-tip="Exportar mapa / reporte PDF" aria-label="Exportar reporte PDF">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      </button>
+
+      <button type="button" id="btn-clean-ui" class="icon-btn tip-l" data-tip="Modo mapa limpio (oculta menús)" aria-label="Modo mapa limpio">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
       </button>
 
-      <button type="button" id="btn-tema" class="icon-btn" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema claro u oscuro">
+      <button type="button" id="btn-tema" class="icon-btn tip-l" data-tip="Cambiar tema claro / oscuro" aria-label="Cambiar tema claro u oscuro">
         <svg class="ic ic-sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
         <svg class="ic ic-luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
       </button>
 
-      <button type="button" id="btn-config" class="icon-btn" title="Configuración de interfaz, herramientas y rendimiento" aria-label="Configuración">
+      <button type="button" id="btn-config" class="icon-btn tip-l" data-tip="Configuración y rendimiento" aria-label="Configuración">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z"/></svg>
       </button>
 
-      <button type="button" id="btn-fullscreen" class="icon-btn" title="Pantalla completa" aria-label="Pantalla completa">
+      <button type="button" id="btn-fullscreen" class="icon-btn tip-l" data-tip="Pantalla completa" aria-label="Pantalla completa">
         <svg class="ic ic-fs-enter" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
         <svg class="ic ic-fs-exit oculto" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
       </button>
     </div>
   </div>
 
-  <!-- Panel lateral flotante con 5 pestañas -->
+  <!-- 4. Panel lateral izquierdo flotante y retráctil (estrictamente <= 320px) -->
   <aside id="panel" aria-label="Panel de control">
     <div class="panel-tabs panel-tabs-5" role="tablist">
       <button type="button" role="tab" data-tab="capas" aria-selected="true" class="tab on">
@@ -190,7 +182,7 @@
       </button>
       <button type="button" role="tab" data-tab="resultados" aria-selected="false" class="tab">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
-        <span>Resultados</span>
+        <span>Datos</span>
         <span id="badge-res" class="tab-badge oculto">0</span>
       </button>
     </div>
@@ -199,13 +191,13 @@
       <!-- Pestaña 1: Capas -->
       <section class="tab-pane on" data-pane="capas">
         <div class="pane-head">
-          <h2>Capas del IGN y análisis</h2>
-          <span id="capas-resumen" class="pill-cnt">0 activas</span>
+          <h2>Capas del IGN</h2>
+          <span id="capas-resumen" class="pill-cnt mono">0 activas</span>
         </div>
         <div id="activas-box" class="activas-box">
           <div class="activas-head">
-            <span>Capas activas</span>
-            <small>Clic para ver elementos en vista</small>
+            <span>Activas</span>
+            <small>Clic para listar en vista</small>
           </div>
           <div id="capas-activas-bar" class="activas-chips" aria-label="Capas actualmente visibles"></div>
         </div>
@@ -217,49 +209,49 @@
 
         <div id="capas-temas-sec">
           <div class="capas-bulk" role="group" aria-label="Visibilidad global de capas">
-            <button type="button" id="btn-capas-todas" title="Activar las 50 capas a la vez">Mostrar todas</button>
-            <button type="button" id="btn-capas-ninguna" title="Desactivar todas las capas de un clic">Ocultar todas</button>
+            <button type="button" id="btn-capas-todas" title="Activar las 50 capas a la vez">Todas</button>
+            <button type="button" id="btn-capas-ninguna" title="Desactivar todas las capas de un clic">Ninguna</button>
             <button type="button" id="btn-capas-iniciales" title="Volver a las 8 capas iniciales">Iniciales</button>
           </div>
           <label class="base-row">
             <input type="checkbox" id="chk-base" checked>
             <span>Mapa base (<strong id="base-nombre">OSM</strong>)</span>
           </label>
-          <input type="search" id="filtro-capas" placeholder="Filtrar las 50 capas por nombre…" aria-label="Filtrar capas">
+          <input type="search" id="filtro-capas" placeholder="Filtrar las 50 capas…" aria-label="Filtrar capas">
           <div id="capas"></div>
         </div>
 
         <div id="capas-orden-sec" class="oculto">
           <div class="orden-bar">
-            <label class="orden-chk"><input type="checkbox" id="orden-solo-vis" checked> Solo visibles</label>
+            <label class="orden-chk"><input type="checkbox" id="orden-solo-vis" checked> Visibles</label>
             <div class="orden-bar-btns">
               <button type="button" id="btn-todas-vis" title="Hacer visibles todas las capas">Todas</button>
               <button type="button" id="btn-ninguna-vis" title="Desactivar todas las capas">Ninguna</button>
-              <button type="button" id="btn-reset-orden" title="Restaurar orden cartográfico original">Restablecer</button>
+              <button type="button" id="btn-reset-orden" title="Restaurar orden cartográfico original">Reset</button>
             </div>
           </div>
-          <p class="hint orden-hint">Arrastrá o usá las flechas para decidir qué capa se dibuja <strong>encima</strong> (arriba) o <strong>debajo</strong> (abajo).</p>
+          <p class="hint orden-hint">Arrastrá o usá las flechas: <strong>arriba</strong> se dibuja encima.</p>
           <ul id="lista-orden" aria-label="Orden de superposición de capas"></ul>
         </div>
       </section>
 
-      <!-- Pestaña 2: Buscar, cercanía y mini-dashboard por localidad -->
+      <!-- Pestaña 2: Buscar, cercanía y mini-dashboard -->
       <section class="tab-pane" data-pane="buscar" id="buscador">
-        <h2>Buscar localidad y estadísticas</h2>
+        <h2>Buscar localidad</h2>
         <form id="frm-buscar" class="fila-busq">
-          <input type="search" id="buscar-loc" placeholder="Ej: Resistencia, Saenz Pena…" aria-label="Buscar localidad">
-          <button type="submit" id="btn-buscar" class="on">Buscar</button>
+          <input type="search" id="buscar-loc" placeholder="Resistencia, Saenz Pena…" aria-label="Buscar localidad">
+          <button type="submit" id="btn-buscar" class="on">Ir</button>
         </form>
         <div class="fila-cerc">
-          <label for="radio-cerc">Radio cercanía / dashboard (km)</label>
-          <input type="number" id="radio-cerc" min="1" max="50" step="1" value="10">
+          <label for="radio-cerc">Radio cercanía / stats (km)</label>
+          <input type="number" id="radio-cerc" class="mono" min="1" max="50" step="1" value="10">
         </div>
-        <p class="hint">Elegí una localidad para centrar el mapa, consultar <strong>Cercanos</strong> o abrir su <strong>Dashboard</strong> espacial en tiempo real.</p>
+        <p class="hint">Elegí una localidad para centrar, consultar <strong>Cercanos</strong> o abrir <strong>Stats</strong>.</p>
         <div id="loc-dashboard" class="oculto"></div>
         <ul id="res-loc"></ul>
       </section>
 
-      <!-- Pestaña 3: Análisis (Obra RN11, Recorrido, Infraestructura, Buffer, Calor, Sitio óptimo, Riesgo agua) -->
+      <!-- Pestaña 3: Análisis (7 herramientas espaciales) -->
       <section class="tab-pane" data-pane="analisis">
         <div class="sub-tabs sub-tabs-wrap" role="tablist" aria-label="Herramientas de análisis">
           <button type="button" class="sub-tab on" data-sub="sim">Obra RN11</button>
@@ -274,16 +266,16 @@
         <section id="sim-sec">
           <h2>Simulador de obra — RN 11</h2>
           <div class="sim-grid">
-            <label>Desde (km) <input type="number" id="sim-desde" min="0" max="172.4" step="0.5" value="0"></label>
-            <label>Hasta (km) <input type="number" id="sim-hasta" min="0" max="172.4" step="0.5" value="172.4"></label>
+            <label>Desde (km) <input type="number" id="sim-desde" class="mono" min="0" max="172.4" step="0.5" value="0"></label>
+            <label>Hasta (km) <input type="number" id="sim-hasta" class="mono" min="0" max="172.4" step="0.5" value="172.4"></label>
           </div>
           <div class="sim-presets">
             <button type="button" data-sim="0,172.4">Completa</button>
-            <button type="button" data-sim="0,60">Sur (0–60)</button>
-            <button type="button" data-sim="50,100">Resistencia (50–100)</button>
-            <button type="button" data-sim="100,172.4">Norte (100–172)</button>
+            <button type="button" data-sim="0,60">Sur</button>
+            <button type="button" data-sim="50,100">Resistencia</button>
+            <button type="button" data-sim="100,172.4">Norte</button>
           </div>
-          <label class="sim-rad">Radio de influencia: <strong id="sim-radio-val">10 km</strong>
+          <label class="sim-rad">Radio de influencia: <strong id="sim-radio-val" class="mono">10 km</strong>
             <input type="range" id="sim-radio" min="1" max="50" step="1" value="10">
           </label>
           <button type="button" id="btn-simular" class="on sim-go">Simular obra</button>
@@ -291,9 +283,9 @@
         </section>
 
         <section id="rec-sec" class="oculto">
-          <h2>Recorrido de la RN 11 (sur → norte)</h2>
+          <h2>Recorrido RN 11 (sur → norte)</h2>
           <div class="rec-top">
-            <strong id="rec-km">0,0 / 172,4 km</strong>
+            <strong id="rec-km" class="mono">0,0 / 172,4 km</strong>
             <select id="rec-vel" title="Velocidad del recorrido" aria-label="Velocidad">
               <option value="12">1x</option>
               <option value="25" selected>2x</option>
@@ -307,29 +299,28 @@
             <button type="button" id="rec-salir">Salir</button>
           </div>
           <label class="rec-seg"><input type="checkbox" id="rec-seguir" checked> Seguir marcador</label>
-          <div class="rec-cnt">Puentes avisados: <strong id="rec-pue">0 / 21</strong> · Localidades: <strong id="rec-loc">0</strong></div>
+          <div class="rec-cnt">Puentes: <strong id="rec-pue" class="mono">0 / 21</strong> · Loc.: <strong id="rec-loc" class="mono">0</strong></div>
           <div id="rec-aviso" class="hint">Listo para iniciar el recorrido.</div>
           <ul id="rec-log"></ul>
         </section>
 
-        <!-- Simulador de impacto de nueva infraestructura -->
         <section id="infra-sec" class="oculto">
-          <h2>Impacto de nueva infraestructura</h2>
-          <p class="hint">Plantá una nueva infraestructura en el mapa para calcular anillos de cobertura y población beneficiada en PostGIS.</p>
+          <h2>Impacto de infraestructura</h2>
+          <p class="hint">Plantá un equipamiento en el mapa y calculá 3 anillos de cobertura poblacional.</p>
           <div class="sim-grid">
             <label>Tipo
               <select id="infra-tipo">
                 <option value="hospital">Hospital / Salud</option>
                 <option value="escuela">Escuela</option>
                 <option value="antena">Antena telecom.</option>
-                <option value="parada">Parada / Nodo vial</option>
+                <option value="parada">Parada / Nodo</option>
               </select>
             </label>
-            <label>Modo cobertura
+            <label>Cobertura
               <select id="infra-modo">
-                <option value="auto" selected>En auto (5/15/30 min)</option>
-                <option value="pie">A pie (5/15/30 min)</option>
-                <option value="radio">Radio amplio (5/15/35 km)</option>
+                <option value="auto" selected>Auto (5/15/30m)</option>
+                <option value="pie">A pie (5/15/30m)</option>
+                <option value="radio">Radio (5/15/35k)</option>
               </select>
             </label>
           </div>
@@ -337,36 +328,34 @@
           <div id="infra-resumen"></div>
         </section>
 
-        <!-- Selección por influencia (Buffer dinámico cruzado) -->
         <section id="cruce-sec" class="oculto">
-          <h2>Buffer dinámico (Cruce de capas)</h2>
-          <p class="hint">Dibujá un <strong>punto</strong> o una <strong>línea</strong> y deslizá el radio para ver todos los elementos de otras capas que caen dentro.</p>
+          <h2>Buffer dinámico (Cruce)</h2>
+          <p class="hint">Dibujá un <strong>punto</strong> o <strong>línea</strong> y deslizá el radio para cruzar 7 capas IGN.</p>
           <div class="rec-btns">
-            <button type="button" id="btn-buf-punto" class="on">Dibujar punto</button>
-            <button type="button" id="btn-buf-linea">Dibujar línea</button>
+            <button type="button" id="btn-buf-punto" class="on">Punto</button>
+            <button type="button" id="btn-buf-linea">Línea</button>
           </div>
-          <label class="sim-rad">Radio de influencia: <strong id="buf-radio-val">3,0 km</strong>
+          <label class="sim-rad">Radio: <strong id="buf-radio-val" class="mono">3,0 km</strong>
             <input type="range" id="buf-radio" min="500" max="20000" step="500" value="3000">
           </label>
           <div id="buf-resumen"></div>
         </section>
 
-        <!-- Mapas de calor dinámicos (Heatmap) -->
         <section id="heat-sec" class="oculto">
           <h2>Mapas de calor (Densidad)</h2>
-          <p class="hint">Elegí una capa para visualizar al instante las zonas de mayor concentración sobre el mapa.</p>
+          <p class="hint">Visualizá zonas de concentración real sobre el Chaco.</p>
           <div class="heat-presets" id="heat-presets">
-            <button type="button" data-heat="poblacion"><strong>Población</strong><span>Localidades del Chaco ponderadas por habitantes</span></button>
-            <button type="button" data-heat="escuelas"><strong>Escuelas</strong><span>Concentración de edificios educativos en Chaco</span></button>
-            <button type="button" data-heat="puentes"><strong>Puentes</strong><span>Densidad de puentes en la red vial regional</span></button>
+            <button type="button" data-heat="poblacion"><strong>Población</strong><span>425 localidades del Chaco por habitantes</span></button>
+            <button type="button" data-heat="escuelas"><strong>Escuelas</strong><span>Concentración educativa en Chaco</span></button>
+            <button type="button" data-heat="puentes"><strong>Puentes</strong><span>Densidad de puentes en la red vial</span></button>
           </div>
-          <label class="sim-rad">Radio de calor: <strong id="heat-rad-val">20 px</strong>
+          <label class="sim-rad">Radio: <strong id="heat-rad-val" class="mono">20 px</strong>
             <input type="range" id="heat-rad" min="8" max="45" step="1" value="20">
           </label>
-          <label class="sim-rad">Suavizado (blur): <strong id="heat-blur-val">22 px</strong>
+          <label class="sim-rad">Suavizado: <strong id="heat-blur-val" class="mono">22 px</strong>
             <input type="range" id="heat-blur" min="8" max="45" step="1" value="22">
           </label>
-          <label class="sim-rad">Opacidad: <strong id="heat-op-val">80%</strong>
+          <label class="sim-rad">Opacidad: <strong id="heat-op-val" class="mono">80%</strong>
             <input type="range" id="heat-op" min="20" max="100" step="5" value="80">
           </label>
           <div class="heat-scale" aria-hidden="true">
@@ -379,10 +368,9 @@
           <p id="heat-estado" class="hint">Elegí un tema arriba para activar el mapa de calor.</p>
         </section>
 
-        <!-- Buscador de Sitio Óptimo — Análisis Multicriterio (MCDA) -->
         <section id="mcda-sec" class="oculto">
-          <h2>Sitio óptimo — Multicriterio (MCDA)</h2>
-          <p class="hint">Combiná accesibilidad vial, cercanía a población y resguardo hídrico en PostGIS para encontrar zonas aptas en Chaco.</p>
+          <h2>Sitio óptimo — MCDA</h2>
+          <p class="hint">Cruzá accesibilidad vial, población y resguardo hídrico en PostGIS.</p>
           <div class="sim-grid">
             <label>Red vial
               <select id="mcda-red">
@@ -400,43 +388,42 @@
               </select>
             </label>
           </div>
-          <label class="sim-rad">Máx. distancia a rutas: <strong id="mcda-ruta-val">5 km</strong>
+          <label class="sim-rad">Máx. a rutas: <strong id="mcda-ruta-val" class="mono">5 km</strong>
             <input type="range" id="mcda-ruta" min="1" max="20" step="1" value="5">
           </label>
-          <label class="sim-rad">Mín. resguardo de agua (exclusión): <strong id="mcda-agua-val">500 m</strong>
+          <label class="sim-rad">Mín. de agua: <strong id="mcda-agua-val" class="mono">500 m</strong>
             <input type="range" id="mcda-agua" min="100" max="3000" step="100" value="500">
           </label>
-          <label class="sim-rad">Máx. distancia a localidades: <strong id="mcda-pob-val">15 km</strong>
+          <label class="sim-rad">Máx. a localidades: <strong id="mcda-pob-val" class="mono">15 km</strong>
             <input type="range" id="mcda-pob" min="2" max="30" step="1" value="15">
           </label>
           <div class="rec-btns">
-            <button type="button" id="btn-mcda-go" class="on">Calcular sitio óptimo</button>
+            <button type="button" id="btn-mcda-go" class="on">Calcular</button>
             <button type="button" id="btn-mcda-clear">Limpiar</button>
           </div>
           <div id="mcda-resumen"></div>
         </section>
 
-        <!-- Semáforo de Exposición Hídrica -->
         <section id="hidro-sec" class="oculto">
-          <h2>Semáforo de exposición hídrica</h2>
-          <p class="hint">Clasifica en PostGIS la infraestructura del Chaco en riesgo <strong>Alto</strong>, <strong>Medio</strong> o <strong>Bajo</strong> según su distancia real a cursos y espejos de agua.</p>
-          <label class="campo-consulta">Infraestructura a evaluar
+          <h2>Semáforo de riesgo hídrico</h2>
+          <p class="hint">Clasifica infraestructura del Chaco por distancia geodésica a cursos y espejos de agua.</p>
+          <label class="campo-consulta">Infraestructura
             <select id="hidro-capa">
               <option value="edif_educacion" selected>Escuelas (Chaco)</option>
               <option value="localidades">Localidades (Chaco)</option>
               <option value="puente_red_vial_puntos">Puentes (Chaco)</option>
-              <option value="edificio_de_seguridad_ips">Edificios de seguridad</option>
-              <option value="edificio_de_salud_ips">Edificios de salud</option>
+              <option value="edificio_de_seguridad_ips">Seguridad</option>
+              <option value="edificio_de_salud_ips">Salud</option>
             </select>
           </label>
-          <label class="sim-rad">Umbral Riesgo ALTO (rojo): <strong id="hidro-alto-val">300 m</strong>
+          <label class="sim-rad">Riesgo ALTO (rojo): <strong id="hidro-alto-val" class="mono">300 m</strong>
             <input type="range" id="hidro-alto" min="100" max="2000" step="50" value="300">
           </label>
-          <label class="sim-rad">Umbral Riesgo MEDIO (ámbar): <strong id="hidro-medio-val">1.000 m</strong>
+          <label class="sim-rad">Riesgo MEDIO (ámbar): <strong id="hidro-medio-val" class="mono">1.000 m</strong>
             <input type="range" id="hidro-medio" min="300" max="5000" step="100" value="1000">
           </label>
           <div class="rec-btns">
-            <button type="button" id="btn-hidro-go" class="on">Evaluar riesgo</button>
+            <button type="button" id="btn-hidro-go" class="on">Evaluar</button>
             <button type="button" id="btn-hidro-clear">Limpiar</button>
           </div>
           <div id="hidro-resumen"></div>
@@ -446,7 +433,7 @@
       <!-- Pestaña 4: Chat con el mapa (IA Text-to-Spatial) -->
       <section class="tab-pane" data-pane="ia" id="ia-sec">
         <div class="pane-head">
-          <h2>Chat espacial (Text-to-Spatial)</h2>
+          <h2>Chat espacial</h2>
           <span id="ia-estado-badge" class="pill-cnt">Local</span>
         </div>
 
@@ -462,7 +449,7 @@
               </select>
             </label>
             <label id="ia-modelo-wrap" class="oculto">Modelo / Hash del modelo
-              <input type="text" id="ia-modelo" list="ia-modelos-lista" placeholder="Ej: gemini-2.5-flash, gpt-4o-mini o tu hash">
+              <input type="text" id="ia-modelo" list="ia-modelos-lista" placeholder="Ej: gemini-2.5-flash, gpt-4o-mini">
               <datalist id="ia-modelos-lista">
                 <option value="gemini-2.5-flash"></option>
                 <option value="gemini-2.0-flash"></option>
@@ -474,11 +461,11 @@
             <label id="ia-endpoint-wrap" class="oculto">URL Endpoint (chat/completions)
               <input type="url" id="ia-endpoint" placeholder="https://openrouter.ai/api/v1/chat/completions">
             </label>
-            <label id="ia-key-wrap" class="oculto">API Key (se guarda solo en este navegador)
+            <label id="ia-key-wrap" class="oculto">API Key (solo localStorage)
               <input type="password" id="ia-apikey" autocomplete="off" placeholder="Pegá tu API key">
             </label>
             <div class="ia-cfg-btns">
-              <button type="button" id="btn-ia-guardar" class="on">Guardar configuración</button>
+              <button type="button" id="btn-ia-guardar" class="on">Guardar</button>
               <button type="button" id="btn-ia-borrar-key">Borrar key</button>
             </div>
           </div>
@@ -486,29 +473,29 @@
 
         <div class="ia-ejemplos">
           <button type="button" data-prompt="Escuelas a menos de 500 metros de un curso de agua en Chaco">Escuelas ≤500m río</button>
-          <button type="button" data-prompt="Localidades de Chaco con más de 10000 habitantes cerca de la Ruta 11">Loc. >10k RN11</button>
-          <button type="button" data-prompt="Estadísticas de Resistencia">Dashboard Resistencia</button>
+          <button type="button" data-prompt="Localidades de Chaco con más de 10000 habitantes cerca de la Ruta 11">Loc. &gt;10k RN11</button>
+          <button type="button" data-prompt="Estadísticas de Resistencia">Stats Resistencia</button>
           <button type="button" data-prompt="Puentes a menos de 5 km de Resistencia">Puentes Resistencia</button>
         </div>
 
         <div id="ia-chat" aria-live="polite">
           <div class="chat-msg bot">
-            <p>¡Hola! Escribí qué querés consultar en el mapa. Puedo cruzar capas en PostGIS, filtrar por atributos, abrir el dashboard de una localidad o simular obras.</p>
+            <p>Escribí tu consulta espacial en lenguaje natural para cruzar capas en PostGIS, filtrar atributos o abrir dashboards.</p>
           </div>
         </div>
 
         <form id="frm-ia-chat" class="fila-busq ia-chat-form">
-          <input type="text" id="ia-chat-input" placeholder="Ej: Escuelas a menos de 500 m de un río en Chaco…" aria-label="Mensaje al chat espacial">
+          <input type="text" id="ia-chat-input" placeholder="Ej: Escuelas a ≤500m de río…" aria-label="Mensaje al chat espacial">
           <button type="submit" class="on">Enviar</button>
         </form>
       </section>
 
-      <!-- Pestaña 5: Resultados -->
+      <!-- Pestaña 5: Resultados / Datos -->
       <section class="tab-pane" data-pane="resultados" id="resultados">
         <div class="pane-head">
-          <h2>Resultados de consulta</h2>
+          <h2>Resultados</h2>
           <div id="res-export-bar" class="res-exp-btns">
-            <button type="button" id="btn-res-fit" title="Enfocar selección en el mapa">Ver en mapa</button>
+            <button type="button" id="btn-res-fit" title="Enfocar selección en el mapa">Enfocar</button>
             <button type="button" id="btn-res-csv" title="Exportar selección a CSV">CSV</button>
             <button type="button" id="btn-res-geojson" title="Exportar selección a GeoJSON">GeoJSON</button>
           </div>
@@ -516,21 +503,47 @@
         <label class="campo-consulta">Capa a consultar
           <select id="capa-consulta"></select>
         </label>
-        <div id="res"><p class="hint">Elegí “Punto” o “Rectángulo” en la barra superior y marcá en el mapa.</p></div>
+        <div id="res"><p class="hint">Elegí consulta por punto o rectángulo y marcá en el mapa.</p></div>
       </section>
     </div>
   </aside>
 
-  <!-- Barra de estado inferior flotante -->
+  <!-- 5. Drawer lateral derecho de Atributos (limpio, retráctil, <= 320px, SIN popup gigante sobre el mapa) -->
+  <aside id="attr-drawer" class="cerrado" aria-label="Panel de atributos del elemento seleccionado" aria-hidden="true">
+    <div class="ad-head">
+      <div class="ad-title-wrap">
+        <span id="ad-cat" class="ad-pill">Elemento seleccionado</span>
+        <h3 id="sp-titulo">—</h3>
+      </div>
+      <button type="button" id="sp-cerrar" class="icon-btn ad-close" title="Cerrar ficha de atributos" aria-label="Cerrar atributos">×</button>
+    </div>
+    <div class="ad-nav">
+      <span id="ad-counter" class="mono">0 / 0</span>
+      <div class="ad-nav-btns">
+        <button type="button" id="ad-prev" title="Elemento anterior">◀</button>
+        <button type="button" id="ad-next" title="Siguiente elemento">▶</button>
+        <button type="button" id="ad-zoom" title="Acercar a este elemento">Centrar</button>
+      </div>
+    </div>
+    <div id="sp-body" class="ad-body"></div>
+    <div id="ad-extra-ops" class="ad-extra oculto"></div>
+    <div class="ad-foot">
+      <button type="button" id="ad-csv" title="Exportar selección a CSV">CSV</button>
+      <button type="button" id="ad-geojson" title="Exportar selección a GeoJSON">GeoJSON</button>
+      <button type="button" id="ad-clear" title="Limpiar selección">Limpiar</button>
+    </div>
+  </aside>
+
+  <!-- 6. Barra inferior flotante (monoespaciada para escala y coordenadas) -->
   <footer id="statusbar">
-    <span id="escala">Escala 1:—</span>
+    <span id="escala" class="mono">Escala 1:—</span>
     <span class="sep" aria-hidden="true">·</span>
-    <span id="coord">—</span>
+    <span id="coord" class="mono">—</span>
     <button type="button" id="btn-goto-coord" class="coord-btn" title="Ir a coordenadas Lat/Lon o copiar la posición actual" aria-expanded="false">Ir / Copiar</button>
     <span id="msg"></span>
   </footer>
 
-  <!-- Popover amigable: Ir a Coordenadas / Copiar Lat-Lon -->
+  <!-- Popover: Ir a Coordenadas / Copiar Lat-Lon -->
   <div id="coord-popover" class="coord-pop oculto" role="dialog" aria-label="Ir a coordenadas y copiar Lat-Lon">
     <div class="pop-head">
       <strong>Ir a coordenadas / Copiar</strong>
@@ -538,8 +551,8 @@
     </div>
     <form id="frm-goto-coord">
       <div class="sim-grid">
-        <label>Latitud <input type="text" id="goto-lat" placeholder="-27.42203" inputmode="decimal"></label>
-        <label>Longitud <input type="text" id="goto-lon" placeholder="-59.00949" inputmode="decimal"></label>
+        <label>Latitud <input type="text" id="goto-lat" class="mono" placeholder="-27.42203" inputmode="decimal"></label>
+        <label>Longitud <input type="text" id="goto-lon" class="mono" placeholder="-59.00949" inputmode="decimal"></label>
       </div>
       <div class="coord-pop-row">
         <label>Zoom
@@ -558,21 +571,21 @@
       <button type="button" data-goto="-26.7852,-60.4388,12">Sáenz Peña</button>
     </div>
     <button type="button" id="btn-copiar-centro" class="coord-copy-full">Copiar Lat, Lon del centro actual</button>
-    <p class="hint" style="margin:5px 0 0;font-size:11px">Consejo: hacé <strong>clic derecho</strong> en cualquier punto del mapa para copiar sus coordenadas.</p>
+    <p class="hint" style="margin:5px 0 0;font-size:11px">Consejo: hacé <strong>clic derecho</strong> en el mapa para copiar coordenadas.</p>
   </div>
 
-  <!-- Menú contextual de clic derecho sobre el mapa -->
+  <!-- Menú contextual de clic derecho -->
   <div id="map-ctx-menu" class="ctx-menu oculto" role="menu" aria-label="Acciones en coordenada">
-    <div id="ctx-coord-lbl" class="ctx-coord">—</div>
+    <div id="ctx-coord-lbl" class="ctx-coord mono">—</div>
     <button type="button" id="ctx-copiar" role="menuitem">Copiar Lat, Lon</button>
     <button type="button" id="ctx-centrar" role="menuitem">Centrar mapa aquí</button>
     <button type="button" id="ctx-cercania" role="menuitem">Consultar cercanía aquí</button>
   </div>
 
-  <!-- Widget flotante de Leyendas activas (minimizable y acoplable al panel) -->
+  <!-- 7. Widget flotante de Leyendas activas (retráctil y acoplable) -->
   <section id="legend-dock" aria-label="Leyendas activas">
     <div class="leg-head">
-      <strong id="leg-titulo">Leyendas activas (0)</strong>
+      <strong id="leg-titulo">Leyendas (0)</strong>
       <div class="leg-acts">
         <button type="button" id="btn-leg-dock" title="Adjuntar al panel lateral / Flotar sobre el mapa">Adjuntar</button>
         <button type="button" id="btn-leg-min" title="Minimizar o expandir leyendas" aria-expanded="true">−</button>
@@ -581,31 +594,26 @@
     <div id="leg-body"></div>
   </section>
 
-  <!-- Barra visual de elementos seleccionados en el mapa -->
+  <!-- 8. Cápsula compacta de selección activa -->
   <div id="sel-visual-bar" class="oculto" role="region" aria-label="Elementos seleccionados en el mapa">
     <span class="sel-dot" aria-hidden="true"></span>
     <strong id="sel-vis-cnt">0 seleccionados</strong>
     <div class="sel-nav">
-      <button type="button" id="sel-prev" title="Elemento seleccionado anterior">◀</button>
-      <span id="sel-idx">—</span>
-      <button type="button" id="sel-next" title="Siguiente elemento seleccionado">▶</button>
+      <button type="button" id="sel-prev" title="Elemento anterior">◀</button>
+      <span id="sel-idx" class="mono">—</span>
+      <button type="button" id="sel-next" title="Siguiente elemento">▶</button>
     </div>
-    <button type="button" id="sel-fit" title="Acercar para ver todos los elementos seleccionados">Enfocar</button>
+    <button type="button" id="sel-open-drawer" class="on" title="Abrir panel de atributos">Atributos</button>
+    <button type="button" id="sel-fit" title="Acercar para ver toda la selección">Enfocar</button>
     <button type="button" id="sel-exp-csv" title="Exportar selección a CSV">CSV</button>
     <button type="button" id="sel-exp-json" title="Exportar selección a GeoJSON">GeoJSON</button>
     <button type="button" id="sel-clear-btn" title="Limpiar selección" aria-label="Limpiar selección">×</button>
   </div>
 
-  <!-- Popup visual anclado sobre el elemento seleccionado -->
-  <div id="sel-popup" class="oculto" role="dialog" aria-label="Elemento seleccionado">
-    <div class="sp-head">
-      <strong id="sp-titulo">—</strong>
-      <button type="button" id="sp-cerrar" title="Cerrar tarjeta" aria-label="Cerrar">×</button>
-    </div>
-    <div id="sp-body"></div>
-  </div>
+  <!-- Contenedor oculto de compatibilidad para overlay (reemplazado por #attr-drawer) -->
+  <div id="sel-popup" class="oculto" aria-hidden="true"></div>
 
-  <!-- Comparador visual de capas (Swipe Slider) -->
+  <!-- 9. Comparador visual de capas (Swipe Slider) -->
   <div id="swipe-bar" class="oculto" role="region" aria-label="Comparador visual de capas">
     <span class="sw-lbl">Izq:</span>
     <select id="swipe-izq" aria-label="Capa izquierda"></select>
@@ -624,7 +632,7 @@
   </div>
 </div>
 
-<!-- Lámina de impresión / exportación PDF (visible al imprimir o previsualizar) -->
+<!-- Lámina de impresión / exportación PDF -->
 <section id="print-sheet" aria-hidden="true"></section>
 
 <dialog id="dlg-reporte">
@@ -648,13 +656,12 @@
   </form>
 </dialog>
 
-<!-- Diálogo de Tabla SQL de entidades por capa + Exportación de datos -->
 <dialog id="dlg-tabla">
   <div class="tbl-modal">
     <div class="tbl-head">
       <div>
         <h3 id="tbl-titulo">Tabla SQL de entidades</h3>
-        <small id="tbl-meta">PostGIS · WFS</small>
+        <small id="tbl-meta" class="mono">PostGIS · WFS</small>
       </div>
       <div class="tbl-head-acts">
         <button type="button" id="tbl-exp-csv" title="Descargar datos en CSV (UTF-8 para Excel)">Exportar CSV</button>
@@ -671,7 +678,7 @@
       <p class="hint">Cargando entidades desde PostGIS…</p>
     </div>
     <div class="tbl-foot">
-      <span id="tbl-rango">—</span>
+      <span id="tbl-rango" class="mono">—</span>
       <div class="tbl-pag">
         <button type="button" id="tbl-prev" disabled>◀ Anterior</button>
         <button type="button" id="tbl-next" disabled>Siguiente ▶</button>
@@ -680,7 +687,6 @@
   </div>
 </dialog>
 
-<!-- Diálogo moderno de Configuración de interfaz, herramientas y rendimiento -->
 <dialog id="dlg-config">
   <div class="cfg-modal">
     <div class="tbl-head">
@@ -723,11 +729,11 @@
           </select>
         </div>
         <div class="cfg-row">
-          <label for="cfg-base-op">Opacidad inicial del mapa base (<strong id="cfg-base-op-val">60%</strong>)</label>
+          <label for="cfg-base-op">Opacidad inicial del mapa base (<strong id="cfg-base-op-val" class="mono">60%</strong>)</label>
           <input type="range" id="cfg-base-op" min="0" max="100" step="5" value="60">
         </div>
         <div class="cfg-row">
-          <span class="cfg-meta" id="cfg-cache-info">Caché WFS en memoria: 0 consultas</span>
+          <span class="cfg-meta mono" id="cfg-cache-info">Caché WFS en memoria: 0 consultas</span>
           <button type="button" id="cfg-limpiar-cache">Limpiar caché</button>
         </div>
       </div>
@@ -736,7 +742,7 @@
         <h4>Herramientas de análisis por defecto</h4>
         <div class="cfg-row">
           <label for="cfg-radio-def">Radio cercanía / dashboard (km)</label>
-          <input type="number" id="cfg-radio-def" min="1" max="50" step="1" value="10">
+          <input type="number" id="cfg-radio-def" class="mono" min="1" max="50" step="1" value="10">
         </div>
         <div class="cfg-row">
           <label for="cfg-infra-def">Modo cobertura infraestructura</label>
@@ -787,7 +793,7 @@
   </form>
 </dialog>
 <script src="lib/ol.js"></script>
-<script src="app.js?v=3.6"></script>
-<script src="v3.js?v=3.6"></script>
+<script src="app.js?v=4.1"></script>
+<script src="v3.js?v=4.1"></script>
 </body>
 </html>
