@@ -1,0 +1,1821 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TPI SIG 2026 · Grupo 6 — Presentación Interactiva</title>
+<style>
+:root {
+  --bg-0: #030712;
+  --bg-1: #070e1e;
+  --bg-2: #0d172e;
+  --surface: rgba(13, 23, 46, 0.72);
+  --surface-hi: rgba(20, 34, 66, 0.88);
+  --border: rgba(148, 163, 184, 0.15);
+  --border-glow: rgba(56, 189, 248, 0.5);
+  --text: #f8fafc;
+  --text-soft: #cbd5e1;
+  --muted: #94a3b8;
+  --cyan: #38bdf8;
+  --blue: #3b82f6;
+  --indigo: #6366f1;
+  --rose: #f43f5e;
+  --amber: #f59e0b;
+  --emerald: #10b981;
+  --violet: #a855f7;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* { box-sizing: border-box; }
+html {
+  scroll-behavior: smooth;
+  background: var(--bg-0);
+  color: var(--text);
+  font-family: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+body {
+  margin: 0;
+  background: var(--bg-0);
+  overflow-x: hidden;
+  line-height: 1.58;
+}
+
+/* Animated Ambient Canvas & Topographic Backdrop */
+#bg-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.65;
+}
+.ambient-auras {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 520px at 12% 8%, rgba(56, 189, 248, 0.15), transparent 65%),
+    radial-gradient(820px 520px at 88% 16%, rgba(244, 63, 94, 0.13), transparent 62%),
+    radial-gradient(980px 640px at 50% 85%, rgba(99, 102, 241, 0.11), transparent 68%);
+}
+
+/* Top Scroll Progress */
+#progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3.5px;
+  width: 0%;
+  z-index: 200;
+  background: linear-gradient(90deg, var(--rose), var(--amber), var(--cyan), var(--indigo));
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.85);
+  transition: width 0.08s linear;
+}
+
+/* Floating Glass Header */
+header.nav-shell {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(1240px, calc(100% - 28px));
+  z-index: 150;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px 9px 18px;
+  border-radius: 999px;
+  background: rgba(7, 14, 30, 0.78);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: #fff;
+  font-weight: 800;
+  font-size: 13.5px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.pulse-beacon {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--emerald);
+  box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+  animation: beacon 2.2s infinite;
+}
+@keyframes beacon {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+  70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+.nav-pills {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.nav-pills::-webkit-scrollbar { display: none; }
+.nav-pills a {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 650;
+  padding: 6px 11px;
+  border-radius: 999px;
+  transition: all 0.22s var(--ease);
+  white-space: nowrap;
+}
+.nav-pills a:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+.nav-pills a.active {
+  color: #030712;
+  background: linear-gradient(135deg, #7dd3fc, #38bdf8);
+  font-weight: 750;
+  box-shadow: 0 4px 14px rgba(56, 189, 248, 0.4);
+}
+
+.nav-btns { display: flex; align-items: center; gap: 7px; }
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 750;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.22s var(--ease), box-shadow 0.22s var(--ease), background 0.22s, border-color 0.22s;
+  white-space: nowrap;
+}
+.btn:hover { transform: translateY(-2px); }
+.btn:active { transform: translateY(0); }
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+.btn-lg { padding: 13px 24px; font-size: 15px; }
+
+.btn-glow {
+  background: linear-gradient(135deg, #2563eb 0%, #0284c7 55%, #06b6d4 100%);
+  color: #fff;
+  box-shadow: 0 10px 28px rgba(14, 165, 233, 0.38);
+}
+.btn-glow:hover { box-shadow: 0 16px 38px rgba(56, 189, 248, 0.55); }
+
+.btn-rose {
+  background: linear-gradient(135deg, #be123c, #f43f5e);
+  color: #fff;
+  box-shadow: 0 10px 28px rgba(244, 63, 94, 0.36);
+}
+.btn-rose:hover { box-shadow: 0 16px 36px rgba(244, 63, 94, 0.52); }
+
+.btn-glass {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(148, 163, 184, 0.25);
+  color: var(--text);
+}
+.btn-glass:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(56, 189, 248, 0.5);
+}
+.btn-glass.on {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(245, 158, 11, 0.65);
+  color: #fde68a;
+}
+
+/* Side Section Dots Navigator (Presentation feel) */
+.side-dots {
+  position: fixed;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.side-dots a {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  transition: all 0.28s var(--ease);
+  position: relative;
+}
+.side-dots a:hover, .side-dots a.active {
+  height: 28px;
+  background: var(--cyan);
+  box-shadow: 0 0 12px var(--cyan);
+}
+
+/* Layout */
+main { position: relative; z-index: 2; }
+.wrap { width: min(1200px, calc(100% - 44px)); margin: 0 auto; }
+section.block {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  padding: 104px 0 76px;
+  position: relative;
+}
+
+/* Typography & Section Headings */
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.11);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  margin-bottom: 14px;
+}
+.kicker.rose { color: #fda4af; background: rgba(244, 63, 94, 0.12); border-color: rgba(244, 63, 94, 0.3); }
+.kicker.violet { color: #e9d5ff; background: rgba(168, 85, 247, 0.13); border-color: rgba(168, 85, 247, 0.32); }
+.kicker.emerald { color: #6ee7b7; background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.3); }
+.kicker.amber { color: #fde68a; background: rgba(245, 158, 11, 0.13); border-color: rgba(245, 158, 11, 0.34); }
+
+h2.h-sec {
+  margin: 0 0 12px;
+  font-size: clamp(30px, 3.9vw, 46px);
+  line-height: 1.1;
+  font-weight: 850;
+  letter-spacing: -0.028em;
+}
+.txt-grad {
+  background: linear-gradient(135deg, #ffffff 10%, #93c5fd 55%, #38bdf8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.txt-warm {
+  background: linear-gradient(135deg, #ffffff 10%, #fda4af 52%, #fbbf24 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+p.lead {
+  margin: 0 0 34px;
+  max-width: 760px;
+  font-size: 17px;
+  color: var(--muted);
+}
+
+/* Scroll Reveal Animations */
+.reveal {
+  opacity: 0;
+  transform: translateY(32px) scale(0.985);
+  transition: opacity 0.8s var(--ease), transform 0.8s var(--ease);
+}
+.reveal.in {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.d1 { transition-delay: 0.08s; }
+.d2 { transition-delay: 0.16s; }
+.d3 { transition-delay: 0.24s; }
+.d4 { transition-delay: 0.32s; }
+
+/* Spotlight Glass Card */
+.card {
+  position: relative;
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 24px;
+  overflow: hidden;
+  transition: transform 0.32s var(--ease), border-color 0.32s, box-shadow 0.32s;
+}
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(56, 189, 248, 0.13), transparent 60%);
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.card:hover::before { opacity: 1; }
+.card:hover {
+  border-color: var(--border-glow);
+  transform: translateY(-4px);
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.5);
+}
+.card h3 { margin: 0 0 8px; font-size: 18px; font-weight: 780; color: #fff; }
+.card p { margin: 0; font-size: 14.2px; color: var(--text-soft); }
+
+code {
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 0.88em;
+  background: rgba(56, 189, 248, 0.13);
+  color: #bae6fd;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+/* ==================== 1. HERO ==================== */
+.hero-layout {
+  display: grid;
+  grid-template-columns: 1.08fr 0.92fr;
+  gap: 44px;
+  align-items: center;
+}
+.hero-title {
+  margin: 0 0 18px;
+  font-size: clamp(38px, 4.9vw, 62px);
+  line-height: 1.04;
+  font-weight: 900;
+  letter-spacing: -0.035em;
+}
+.hero-desc {
+  margin: 0 0 28px;
+  font-size: 18px;
+  color: var(--text-soft);
+  max-width: 570px;
+}
+.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
+
+.author-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 15px 20px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+.utn-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(99, 102, 241, 0.2));
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 14px;
+  color: #7dd3fc;
+}
+.author-card .grp-tag { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.09em; color: var(--cyan); }
+.author-card .names { font-size: 14.5px; font-weight: 700; color: #fff; margin: 2px 0; }
+.author-card .sub { font-size: 12px; color: var(--muted); }
+
+/* 3D Hero Stage */
+.hero-stage { position: relative; perspective: 1300px; }
+.browser-win {
+  border-radius: 18px;
+  overflow: hidden;
+  background: #091122;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  box-shadow: 0 40px 95px rgba(0, 0, 0, 0.72), 0 0 70px rgba(56, 189, 248, 0.18);
+  transform: rotateY(-6deg) rotateX(3deg);
+  transition: transform 0.5s var(--ease), box-shadow 0.5s;
+  cursor: zoom-in;
+}
+.browser-win:hover {
+  transform: rotateY(0deg) rotateX(0deg) scale(1.02);
+  box-shadow: 0 45px 110px rgba(0, 0, 0, 0.8), 0 0 90px rgba(56, 189, 248, 0.28);
+}
+.win-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px;
+  background: #101b33;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+.w-dot { width: 10px; height: 10px; border-radius: 50%; }
+.w-dot.r { background: #ef4444; }
+.w-dot.y { background: #f59e0b; }
+.w-dot.g { background: #22c55e; }
+.w-url {
+  margin-left: 8px;
+  flex: 1;
+  background: rgba(3, 7, 18, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-family: Consolas, monospace;
+  font-size: 11.5px;
+  color: #93c5fd;
+}
+.browser-win img { width: 100%; display: block; }
+
+.orb-chip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 15px;
+  border-radius: 14px;
+  background: rgba(8, 15, 32, 0.9);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+  font-size: 12.5px;
+  font-weight: 750;
+  color: #fff;
+  animation: bob 4.6s ease-in-out infinite;
+  pointer-events: none;
+}
+.orb-chip small { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
+.oc-1 { top: -18px; right: 12px; }
+.oc-2 { bottom: -18px; left: -16px; border-color: rgba(244, 63, 94, 0.48); animation-delay: 1.4s; }
+.oc-3 { bottom: 44px; right: -16px; border-color: rgba(16, 185, 129, 0.48); animation-delay: 2.7s; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+
+/* KPI Strip */
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 15px;
+  margin-top: 48px;
+}
+.kpi-box { text-align: center; padding: 20px 14px; }
+.kpi-val {
+  font-size: clamp(26px, 2.8vw, 36px);
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(135deg, #fff, #7dd3fc);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.kpi-box.warm .kpi-val {
+  background: linear-gradient(135deg, #fff, #fda4af 55%, #fbbf24);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.kpi-t { font-size: 13px; font-weight: 750; color: #fff; margin-top: 3px; }
+.kpi-s { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+/* ==================== 2. CONSIGNAS / ROADMAP OVERVIEW ==================== */
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+
+.part-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  font-weight: 900;
+  font-size: 16px;
+  margin-bottom: 14px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+.part-num.rose { background: rgba(244, 63, 94, 0.16); color: #fda4af; border-color: rgba(244, 63, 94, 0.35); }
+.part-num.violet { background: rgba(168, 85, 247, 0.16); color: #e9d5ff; border-color: rgba(168, 85, 247, 0.35); }
+
+.check-ul {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13.8px;
+  color: var(--text-soft);
+}
+.check-ul li { display: flex; gap: 9px; align-items: flex-start; }
+.check-ul li::before {
+  content: "✓";
+  color: var(--emerald);
+  font-weight: 900;
+  flex: none;
+}
+
+/* ==================== 3. INTERACTIVE DOCKER ARCHITECTURE ==================== */
+.arch-explorer {
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  gap: 22px;
+  align-items: stretch;
+}
+.arch-svg-card { padding: 18px; display: flex; align-items: center; }
+.svc-node { cursor: pointer; transition: filter 0.25s, transform 0.25s; }
+.svc-node:hover { filter: brightness(1.2); }
+
+.arch-detail {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(155deg, rgba(20, 34, 66, 0.9), rgba(10, 18, 36, 0.85));
+  border-color: rgba(56, 189, 248, 0.38);
+}
+.svc-pills { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
+.svc-pill {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.svc-pill.active {
+  background: var(--cyan);
+  color: #030712;
+  border-color: var(--cyan);
+  box-shadow: 0 6px 18px rgba(56, 189, 248, 0.35);
+}
+
+/* ==================== 4. PROTOCOLOS OGC ==================== */
+.pipe-bar {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.pipe-step {
+  padding: 15px 16px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid var(--border);
+  position: relative;
+}
+.pipe-step strong { display: block; font-size: 13.5px; color: #7dd3fc; margin-bottom: 3px; }
+.pipe-step span { font-size: 12.5px; color: var(--text-soft); }
+
+.internet-banner {
+  margin-top: 22px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 18px 22px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(180, 83, 9, 0.08));
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fef3c7;
+  font-size: 14.5px;
+}
+
+/* ==================== 5. VISOR WEB SHOWCASE ==================== */
+.visor-grid {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  gap: 24px;
+  align-items: start;
+}
+.v-tabs { display: flex; flex-direction: column; gap: 9px; }
+.v-tab {
+  text-align: left;
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 15px;
+  background: rgba(13, 23, 46, 0.55);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: all 0.25s var(--ease);
+}
+.v-tab:hover { background: rgba(24, 38, 72, 0.75); border-color: rgba(148, 163, 184, 0.35); }
+.v-tab.active {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.28), rgba(13, 23, 46, 0.95));
+  border-color: var(--cyan);
+  transform: translateX(6px);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48);
+}
+.v-tab-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+.v-tab-head strong { font-size: 14.8px; color: #fff; }
+.v-chip {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+}
+.v-tab p { margin: 0; font-size: 12.8px; color: var(--muted); line-height: 1.4; }
+
+.v-screen {
+  border-radius: 18px;
+  overflow: hidden;
+  background: #081020;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  box-shadow: 0 30px 75px rgba(0, 0, 0, 0.62);
+}
+.v-img-box {
+  aspect-ratio: 16 / 10.6;
+  background: #050a14;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.v-img-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+  display: block;
+  transition: opacity 0.25s ease, transform 0.45s var(--ease);
+}
+.v-img-box:hover img { transform: scale(1.022); }
+.v-img-box.fade img { opacity: 0.14; }
+.v-info {
+  padding: 18px 20px;
+  background: rgba(11, 19, 38, 0.95);
+  border-top: 1px solid var(--border);
+}
+.v-info h4 { margin: 0 0 6px; font-size: 16.5px; color: #fff; }
+.v-info p { margin: 0 0 10px; font-size: 13.5px; color: var(--text-soft); }
+.v-meta { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: #7dd3fc; flex-wrap: wrap; }
+
+/* Animated Recorrido RN 11 Strip */
+.rec-strip {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 24px;
+  align-items: center;
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.16), rgba(13, 23, 46, 0.86));
+  border-color: rgba(168, 85, 247, 0.38);
+}
+.rec-live-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgba(244, 63, 94, 0.2);
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  color: #fecdd3;
+  font-size: 12.5px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.rec-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-soft);
+  margin-top: 6px;
+}
+.rec-ticks span { text-align: center; }
+.rec-ticks strong { display: block; color: #e9d5ff; }
+
+/* ==================== 6. PARTE B TABLES & FIGURES ==================== */
+table.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin: 12px 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+table.tbl th, table.tbl td {
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+table.tbl th {
+  background: rgba(30, 41, 59, 0.9);
+  color: #cbd5e1;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+table.tbl tr.hl td { background: rgba(56, 189, 248, 0.12); font-weight: 750; color: #fff; }
+table.tbl tr.warn td { background: rgba(245, 158, 11, 0.14); color: #fde68a; }
+
+.fig-pills { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.fig-pill {
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 750;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.fig-pill.active {
+  background: var(--rose);
+  border-color: #fb7185;
+  color: #fff;
+  box-shadow: 0 8px 22px rgba(244, 63, 94, 0.38);
+}
+.white-map-box {
+  border-radius: 18px;
+  background: #f8fafc;
+  padding: 10px;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.58);
+  cursor: zoom-in;
+  transition: transform 0.35s var(--ease);
+}
+.white-map-box:hover { transform: translateY(-4px) scale(1.01); }
+.white-map-box img {
+  width: 100%;
+  max-height: 550px;
+  object-fit: contain;
+  display: block;
+  border-radius: 10px;
+}
+
+/* ==================== 7. DEMO & TERMINAL ==================== */
+.term-box {
+  border-radius: 16px;
+  overflow: hidden;
+  background: #060b16;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  box-shadow: 0 26px 65px rgba(0, 0, 0, 0.6);
+}
+.term-box pre {
+  margin: 0;
+  padding: 18px 20px;
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 12.5px;
+  line-height: 1.56;
+  color: #cbd5e1;
+  overflow-x: auto;
+}
+.ok { color: #34d399; font-weight: 800; }
+.hi { color: #7dd3fc; font-weight: 700; }
+.dm { color: #64748b; }
+
+.demo-steps { display: flex; flex-direction: column; gap: 9px; }
+.d-item {
+  display: flex;
+  gap: 13px;
+  align-items: flex-start;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: rgba(13, 23, 46, 0.72);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: all 0.22s;
+  user-select: none;
+}
+.d-item:hover { border-color: var(--border-glow); }
+.d-item.done { background: rgba(16, 185, 129, 0.1); border-color: rgba(16, 185, 129, 0.55); }
+.d-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-weight: 850;
+  font-size: 13px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+.d-item.done .d-num { background: var(--emerald); border-color: var(--emerald); color: #022c22; }
+.d-item strong { display: block; font-size: 14.5px; color: #fff; }
+.d-item span { font-size: 12.8px; color: var(--muted); }
+
+/* Teleprompter / Notes Drawer */
+#teleprompter {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  width: min(780px, calc(100% - 36px));
+  z-index: 180;
+  padding: 16px 22px;
+  border-radius: 18px;
+  background: rgba(6, 11, 24, 0.94);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.75);
+  display: none;
+}
+#teleprompter.open { display: block; animation: slideUp 0.25s var(--ease); }
+@keyframes slideUp { from { opacity: 0; transform: translate(-50%, 16px); } to { opacity: 1; transform: translate(-50%, 0); } }
+#teleprompter .tp-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #fde68a;
+  margin-bottom: 6px;
+}
+#teleprompter p { margin: 0; font-size: 14.5px; line-height: 1.52; color: #f1f5f9; }
+
+/* Lightbox */
+#lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  background: rgba(2, 6, 23, 0.94);
+  backdrop-filter: blur(12px);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  cursor: zoom-out;
+}
+#lightbox.open { display: flex; }
+#lightbox img {
+  max-width: 94vw;
+  max-height: 85vh;
+  border-radius: 12px;
+  background: #fff;
+  padding: 6px;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.85);
+}
+#lightbox p { margin: 12px 0 0; color: #e2e8f0; font-size: 14.5px; text-align: center; }
+
+footer.foot {
+  position: relative;
+  z-index: 2;
+  padding: 46px 0 58px;
+  border-top: 1px solid var(--border);
+  text-align: center;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+@media (max-width: 1020px) {
+  .hero-layout, .arch-explorer, .visor-grid, .grid-2, .rec-strip { grid-template-columns: 1fr; }
+  .grid-3 { grid-template-columns: 1fr; }
+  .pipe-bar { grid-template-columns: 1fr 1fr; }
+  .kpi-row { grid-template-columns: repeat(2, 1fr); }
+  .nav-pills, .side-dots { display: none; }
+  .browser-win { transform: none; }
+  .orb-chip { display: none; }
+}
+@media (max-width: 600px) {
+  .kpi-row, .pipe-bar { grid-template-columns: 1fr; }
+  section.block { padding: 84px 0 56px; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas" aria-hidden="true"></canvas>
+<div class="ambient-auras" aria-hidden="true"></div>
+<div id="progress-bar" aria-hidden="true"></div>
+
+<!-- ==================== NAVBAR ==================== -->
+<header class="nav-shell">
+  <a class="brand" href="#inicio">
+    <span class="pulse-beacon"></span>
+    <span>TPI SIG 2026 · Grupo 6</span>
+  </a>
+  <nav class="nav-pills" aria-label="Secciones">
+    <a href="#inicio" class="active">Inicio</a>
+    <a href="#consignas">Alcance</a>
+    <a href="#arquitectura">Arquitectura</a>
+    <a href="#protocolos">Protocolos OGC</a>
+    <a href="#visor">Visor Web</a>
+    <a href="#analisis">RN 11 Chaco</a>
+    <a href="#mapa">Mapa A4</a>
+    <a href="#demo">Demo en Vivo</a>
+  </nav>
+  <div class="nav-btns">
+    <button type="button" class="btn btn-glass btn-sm" id="btn-tp" title="Ayuda memoria del orador (tecla N)">Guía Voz (N)</button>
+    <button type="button" class="btn btn-glass btn-sm" id="btn-fs" title="Pantalla completa (tecla F)">⛶</button>
+    <a class="btn btn-glow btn-sm" href="http://127.0.0.1:8081" target="_blank" rel="noopener">Abrir Visor ↗</a>
+  </div>
+</header>
+
+<!-- Side Presentation Dots -->
+<div class="side-dots" aria-hidden="true">
+  <a href="#inicio" class="active" title="Inicio"></a>
+  <a href="#consignas" title="Alcance"></a>
+  <a href="#arquitectura" title="Arquitectura"></a>
+  <a href="#protocolos" title="Protocolos OGC"></a>
+  <a href="#visor" title="Visor Web"></a>
+  <a href="#analisis" title="RN 11 Chaco"></a>
+  <a href="#mapa" title="Mapa A4"></a>
+  <a href="#demo" title="Demo en Vivo"></a>
+</div>
+
+<main>
+
+  <!-- ==================== 1. HERO ==================== -->
+  <section id="inicio" class="block" data-sec="1. Inicio y Portada" data-speech="«Buenas tardes profesores y compañeros. Somos el Grupo 6 (Cristian Figueroa, Santiago Scacciaferro Wyss y Tomás Suarez Zeniquel) y vamos a presentar nuestro Trabajo Práctico Integrador de Sistemas de Información Geográfica. Construimos una plataforma SIG completa y reproducible con PostGIS, GeoServer y OpenLayers sobre las 47 capas del SIG IGN 250, integrando además el análisis espacial y la cartografía A4 de la Ruta Nacional 11 en la provincia del Chaco.»">
+    <div class="wrap">
+      <div class="hero-layout">
+        <div class="reveal in">
+          <span class="kicker">UTN FRRe · Ingeniería en Sistemas de Información · Ciclo 2026</span>
+          <h1 class="hero-title">
+            Infraestructura <span class="txt-grad">SIG OGC</span> &amp; Análisis de la <span class="txt-warm">Ruta Nacional 11</span>
+          </h1>
+          <p class="hero-desc">
+            Servidor espacial <strong>PostGIS 3.5</strong>, servidor de mapas <strong>GeoServer 2.27</strong> y visor web en <strong>OpenLayers 10.3</strong> con 6 mejoras interactivas, integrados al estudio de obras en la RN 11 (Chaco) y cartografía A4 en <strong>PyQGIS</strong>.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-glow btn-lg" href="#consignas">Iniciar Presentación ↓</a>
+            <a class="btn btn-rose btn-lg" href="http://127.0.0.1:8081" target="_blank" rel="noopener">Abrir Aplicación Web ↗</a>
+          </div>
+          <div class="author-card">
+            <div class="utn-badge">G6</div>
+            <div>
+              <div class="grp-tag">Grupo 6 — Integrantes</div>
+              <div class="names">Figueroa, Cristian Gabriel · Scacciaferro Wyss, Santiago Vicente · Suarez Zeniquel, Tomas Alfonso</div>
+              <div class="sub">Docentes: Ing. Ilse Hodapp – Ing. Rodrigo Valdés · Fuente: SIG IGN 250 (2011)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-stage reveal in d2">
+          <div class="browser-win" data-zoom="../salida/figuras/app_simulador.png" data-caption="Visor Web SIG IGN 250 — Simulador interactivo sobre la RN 11 (km 50–100 · radio 10 km)">
+            <div class="win-top">
+              <span class="w-dot r"></span><span class="w-dot y"></span><span class="w-dot g"></span>
+              <span class="w-url">http://127.0.0.1:8081 — Visor Web SIG IGN 250</span>
+            </div>
+            <img src="../salida/figuras/app_simulador.png" alt="Vista previa del Visor Web SIG">
+          </div>
+          <div class="orb-chip oc-1"><span>🗂️</span><div>50 Capas en el Visor<small>47 IGN + 3 análisis/edición</small></div></div>
+          <div class="orb-chip oc-2"><span>🛣️</span><div>172,4 km · 21 Puentes<small>RN 11 Chaco en metros reales</small></div></div>
+          <div class="orb-chip oc-3"><span>🛡️</span><div>WFS-T + Seguridad ACL<small>CRUD en PostGIS verificado</small></div></div>
+        </div>
+      </div>
+
+      <div class="kpi-row reveal d3">
+        <div class="card kpi-box">
+          <div class="kpi-val" data-count="47">0</div>
+          <div class="kpi-t">Shapefiles IGN 250</div>
+          <div class="kpi-s">1,1 GB · índice GiST</div>
+        </div>
+        <div class="card kpi-box">
+          <div class="kpi-val" data-count="56">0</div>
+          <div class="kpi-t">Capas y Vistas OGC</div>
+          <div class="kpi-s">15 estilos SLD propios</div>
+        </div>
+        <div class="card kpi-box warm">
+          <div class="kpi-val" data-count="172.4" data-dec="1" data-suf=" km">0</div>
+          <div class="kpi-t">Traza RN 11 Chaco</div>
+          <div class="kpi-s">68 tramos nacionales</div>
+        </div>
+        <div class="card kpi-box warm">
+          <div class="kpi-val" data-count="387063">0</div>
+          <div class="kpi-t">Hab. hasta 20 km</div>
+          <div class="kpi-s">36 localidades chaqueñas</div>
+        </div>
+        <div class="card kpi-box">
+          <div class="kpi-val" data-count="21">0</div>
+          <div class="kpi-t">Puentes sobre la RN 11</div>
+          <div class="kpi-s">Filtro ≤ 500 m + KNN</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 2. ALCANCE Y CONSIGNAS ==================== -->
+  <section id="consignas" class="block" data-sec="2. Alcance del TPI" data-speech="«En vez de encarar las tres consignas como trabajos aislados, unificamos todo sobre la misma base espacial PostGIS. La Parte a) monta el servidor de base de datos, GeoServer con servicios OGC y la aplicación web interactiva que hoy vamos a demostrar en vivo con 6 mejoras adicionales. La Parte b) resuelve en SQL el escenario de mantenimiento de la RN 11 en Chaco, y la Parte c) genera automáticamente con PyQGIS el mapa A4 listo para imprimir.»">
+    <div class="wrap">
+      <div class="reveal">
+        <span class="kicker">Visión Integral</span>
+        <h2 class="h-sec">Tres Consignas, <span class="txt-grad">Una Sola Plataforma Espacial</span></h2>
+        <p class="lead">Todo parte de los 47 shapefiles oficiales del SIG IGN 250 (escala 1:250.000, EPSG:4326) centralizados en PostGIS.</p>
+      </div>
+
+      <div class="grid-3">
+        <div class="card reveal">
+          <div class="part-num">a</div>
+          <h3>Infraestructura OGC y Visor Web</h3>
+          <p>Foco de la exposición y demostración en vivo.</p>
+          <ul class="check-ul">
+            <li>Base espacial <strong>PostGIS 3.5</strong> con las 47 capas del IGN y tabla editable <code>observaciones</code>.</li>
+            <li><strong>GeoServer 2.27</strong> sirviendo WMS, WFS 2.0 y WFS-T 1.1 con 15 estilos SLD.</li>
+            <li>Visor <strong>OpenLayers 10.3</strong> + corrección CRS (Paso 0) + <strong>6 mejoras interactivas</strong>.</li>
+          </ul>
+        </div>
+
+        <div class="card reveal d1">
+          <div class="part-num rose">b</div>
+          <h3>Análisis Espacial RN 11 (Chaco)</h3>
+          <p>Justificación técnica para pliegos de mantenimiento vial.</p>
+          <ul class="check-ul">
+            <li>Longitud exacta de traza nacional en Chaco medida sobre <code>geography</code>: <strong>172,4 km</strong>.</li>
+            <li>Población afectada en franjas excluyentes de <strong>0–10 km</strong> y <strong>10–20 km</strong>.</li>
+            <li>Identificación de los <strong>21 puentes</strong> sobre la traza (<code>INFORME_TPI_SIG.pdf</code> y <code>puentes_r11.csv</code>).</li>
+          </ul>
+        </div>
+
+        <div class="card reveal d2">
+          <div class="part-num violet">c</div>
+          <h3>Cartografía A4 para Impresión</h3>
+          <p>Comunicación geográfica bajo normas de Diseño Cartográfico (Un. 2).</p>
+          <ul class="check-ul">
+            <li>Generado por código con <strong>PyQGIS</strong> (<code>mapa/generar_mapa.py</code>) a <strong>300 DPI</strong>.</li>
+            <li>Proyección plana oficial <strong>POSGAR 2007 / Argentina faja 5</strong> (<code>EPSG:5347</code>).</li>
+            <li>Incluye traza, red vial, buffers, 36 localidades listadas, 21 puentes e hidrografía.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 3. ARQUITECTURA INTERACTIVA ==================== -->
+  <section id="arquitectura" class="block" data-sec="3. Arquitectura Docker" data-speech="«¿Cómo funciona por dentro? Empaquetamos los 4 componentes en contenedores Docker (docker/compose.yml). Con un único comando (sh levantar_todo.sh) se levanta PostGIS en el puerto 5440, QGIS sin interfaz importa los 47 shapefiles con ogr2ogr pasando de LATIN1 a UTF-8, se corren las consultas de la RN 11, GeoServer en el 8080 publica por API REST las 56 capas y vistas, y nginx en el 8081 sirve el visor web.»">
+    <div class="wrap">
+      <div class="reveal">
+        <span class="kicker">Parte a) · Cómo Funciona</span>
+        <h2 class="h-sec">Arquitectura <span class="txt-grad">Docker Reproducible</span></h2>
+        <p class="lead">Hacé clic en cualquier bloque del diagrama o en las pestañas para inspeccionar qué rol cumple cada contenedor y en qué archivo está configurado.</p>
+      </div>
+
+      <div class="arch-explorer reveal">
+        <div class="card arch-svg-card">
+          <svg viewBox="0 0 760 360" width="100%" aria-label="Diagrama interactivo de contenedores">
+            <defs>
+              <filter id="pGlow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            </defs>
+            <!-- Docker boundary -->
+            <rect x="208" y="14" width="538" height="332" rx="18" fill="rgba(56,189,248,0.05)" stroke="rgba(56,189,248,0.32)" stroke-width="1.5" stroke-dasharray="7 5"/>
+            <text x="228" y="38" font-size="11" font-weight="800" fill="#7dd3fc" letter-spacing="1.1">DOCKER COMPOSE · PROYECTO tpi-gis</text>
+
+            <!-- Paths -->
+            <path id="f1" d="M 176 116 L 234 98" stroke="rgba(16,185,129,0.65)" stroke-width="2.2" fill="none"/>
+            <path id="f2" d="M 176 164 C 205 186, 206 232, 234 242" stroke="rgba(56,189,248,0.8)" stroke-width="2.6" fill="none"/>
+            <path id="f3" d="M 442 242 L 502 228" stroke="rgba(244,63,94,0.8)" stroke-width="2.6" fill="none"/>
+            <path id="f4" d="M 612 138 L 612 168" stroke="rgba(168,85,247,0.75)" stroke-width="2.2" fill="none"/>
+            <path d="M 94 206 L 94 256" stroke="rgba(245,158,11,0.7)" stroke-width="2" stroke-dasharray="4 4" fill="none"/>
+
+            <!-- Animated packets -->
+            <circle r="4.5" fill="#34d399" filter="url(#pGlow)"><animateMotion dur="2.2s" repeatCount="indefinite"><mpath href="#f1"/></animateMotion></circle>
+            <circle r="5" fill="#38bdf8" filter="url(#pGlow)"><animateMotion dur="2s" repeatCount="indefinite"><mpath href="#f2"/></animateMotion></circle>
+            <circle r="5" fill="#fb7185" filter="url(#pGlow)"><animateMotion dur="1.8s" repeatCount="indefinite"><mpath href="#f3"/></animateMotion></circle>
+            <circle r="4.5" fill="#c084fc" filter="url(#pGlow)"><animateMotion dur="2.5s" repeatCount="indefinite"><mpath href="#f4"/></animateMotion></circle>
+
+            <!-- Browser -->
+            <g class="svc-node" data-svc="web">
+              <rect x="12" y="72" width="164" height="134" rx="14" fill="#0d1b34" stroke="#38bdf8" stroke-width="2"/>
+              <text x="94" y="104" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">Navegador Web</text>
+              <text x="94" y="125" text-anchor="middle" font-size="11.5" fill="#7dd3fc">OpenLayers 10.3.1</text>
+              <text x="94" y="146" text-anchor="middle" font-size="11" fill="#94a3b8">JS puro · Sin build</text>
+              <text x="94" y="182" text-anchor="middle" font-size="11" font-weight="700" fill="#fde68a">127.0.0.1:8081</text>
+            </g>
+
+            <!-- OSM -->
+            <rect x="12" y="256" width="164" height="62" rx="12" fill="rgba(245,158,11,0.12)" stroke="#f59e0b" stroke-width="1.5"/>
+            <text x="94" y="281" text-anchor="middle" font-size="11.5" font-weight="800" fill="#fde68a">OpenStreetMap</text>
+            <text x="94" y="300" text-anchor="middle" font-size="10.5" fill="#fcd34d">Teselas base (Internet)</text>
+
+            <!-- nginx -->
+            <g class="svc-node" data-svc="web">
+              <rect x="234" y="58" width="208" height="82" rx="14" fill="#0b1f2a" stroke="#10b981" stroke-width="2"/>
+              <text x="338" y="87" text-anchor="middle" font-size="14" font-weight="800" fill="#6ee7b7">nginx 1.27 Alpine</text>
+              <text x="338" y="107" text-anchor="middle" font-size="11.5" fill="#cbd5e1">Sirve visor estático (app/)</text>
+              <text x="338" y="126" text-anchor="middle" font-size="11" font-weight="700" fill="#34d399">Puerto 8081 → 80</text>
+            </g>
+
+            <!-- GeoServer -->
+            <g class="svc-node" data-svc="geoserver">
+              <rect x="234" y="176" width="208" height="142" rx="14" fill="#0f1e3a" stroke="#3b82f6" stroke-width="2.3"/>
+              <text x="338" y="206" text-anchor="middle" font-size="14.5" font-weight="800" fill="#93c5fd">GeoServer 2.27.1</text>
+              <text x="338" y="227" text-anchor="middle" font-size="11.5" fill="#cbd5e1">Workspace tpi · 2 stores</text>
+              <text x="338" y="246" text-anchor="middle" font-size="11.5" fill="#cbd5e1">56 capas/vistas · 15 SLD</text>
+              <text x="338" y="265" text-anchor="middle" font-size="11.5" fill="#cbd5e1">WMS · WFS 2.0 · WFS-T + ACL</text>
+              <text x="338" y="296" text-anchor="middle" font-size="11" font-weight="700" fill="#60a5fa">127.0.0.1:8080/geoserver</text>
+            </g>
+
+            <!-- QGIS -->
+            <g class="svc-node" data-svc="qgis">
+              <rect x="502" y="54" width="222" height="84" rx="14" fill="#18122e" stroke="#a855f7" stroke-width="2"/>
+              <text x="613" y="82" text-anchor="middle" font-size="14" font-weight="800" fill="#d8b4fe">QGIS 4.2 / GDAL 3.10</text>
+              <text x="613" y="102" text-anchor="middle" font-size="11" fill="#cbd5e1">ogr2ogr (47 .shp) + PyQGIS A4</text>
+              <text x="613" y="121" text-anchor="middle" font-size="10.5" font-weight="700" fill="#c084fc">offscreen · perfil tools</text>
+            </g>
+
+            <!-- PostGIS -->
+            <g class="svc-node" data-svc="postgis">
+              <rect x="502" y="168" width="222" height="150" rx="14" fill="#1e1122" stroke="#f43f5e" stroke-width="2.3"/>
+              <text x="613" y="196" text-anchor="middle" font-size="14.5" font-weight="800" fill="#fda4af">PostgreSQL 16 + PostGIS 3.5</text>
+              <text x="613" y="216" text-anchor="middle" font-size="11" font-weight="700" fill="#fb7185">Puerto 5440 · Base ign</text>
+              <text x="613" y="242" text-anchor="middle" font-size="11.5" fill="#e2e8f0">ign: 47 tablas + observaciones</text>
+              <text x="613" y="262" text-anchor="middle" font-size="11.5" fill="#e2e8f0">analisis: r11_chaco, linea,</text>
+              <text x="613" y="280" text-anchor="middle" font-size="11.5" fill="#e2e8f0">buffers, puentes (21), loc_mapa</text>
+              <text x="613" y="303" text-anchor="middle" font-size="10.5" fill="#fda4af">Índices espaciales GiST</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="card arch-detail">
+          <div>
+            <div class="svc-pills" id="svc-pills">
+              <button type="button" class="svc-pill active" data-svc="postgis">PostGIS</button>
+              <button type="button" class="svc-pill" data-svc="geoserver">GeoServer</button>
+              <button type="button" class="svc-pill" data-svc="web">nginx + Visor</button>
+              <button type="button" class="svc-pill" data-svc="qgis">QGIS / GDAL</button>
+            </div>
+            <h3 id="svc-title">PostgreSQL 16 + PostGIS 3.5</h3>
+            <p id="svc-desc" style="margin-bottom:14px;">Motor espacial central publicado en <code>127.0.0.1:5440</code> (base <code>ign</code>, usuario <code>gis</code>). Almacena los 47 shapefiles del IGN en <code>EPSG:4326</code> con índices GiST, la tabla editable <code>ign.observaciones</code> y las 5 tablas derivadas del esquema <code>analisis</code>.</p>
+            <ul class="check-ul" id="svc-bullets">
+              <li><code>preparar_base.sql</code>: activa PostGIS y crea <code>ign.observaciones</code>.</li>
+              <li><code>analisis_b.sql</code>: calcula traza, línea sur→norte, buffers excluyentes y los 21 puentes usando <code>geography</code> (metros reales).</li>
+              <li>Volumen persistente <code>pgdata</code> (con <code>docker compose stop</code> no se pierde nada).</li>
+            </ul>
+          </div>
+          <div style="margin-top:18px; padding-top:12px; border-top:1px solid var(--border); font-size:12px; color:#7dd3fc;" id="svc-file">
+            Archivos: <code>docker/compose.yml</code> · <code>preparar_base.sql</code> · <code>analisis_b.sql</code>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 4. PROTOCOLOS OGC ==================== -->
+  <section id="protocolos" class="block" data-sec="4. Protocolos OGC e Internet" data-speech="«¿Cómo se comunican el navegador, GeoServer y PostGIS? Usamos tres estándares OGC: WMS para traer las capas dibujadas como PNG transparentes, sus leyendas según la escala y la consulta puntual; WFS 2.0 para traer vectores GeoJSON en rectángulos y consultar nuestras 5 vistas SQL parametrizadas con validación por expresiones regulares; y WFS-T 1.1 para dar de alta, editar y borrar observaciones en PostGIS con reglas ACL que protegen de escritura al resto de las capas. Importante aclarar: solo el mapa base OpenStreetMap usa internet; todas nuestras capas y análisis corren 100% locales.»">
+    <div class="wrap">
+      <div class="reveal">
+        <span class="kicker violet">Parte a) · Cómo se Comunican</span>
+        <h2 class="h-sec">Comunicación <span class="txt-grad">WMS, WFS 2.0 y WFS-T</span></h2>
+        <p class="lead">Arquitectura cliente-servidor desacoplada mediante estándares abiertos del Open Geospatial Consortium.</p>
+      </div>
+
+      <div class="grid-3">
+        <div class="card reveal">
+          <span class="kicker" style="margin-bottom:10px;">WMS 1.1 / 1.3</span>
+          <h3>Mapas, Leyendas y Punto</h3>
+          <ul class="check-ul">
+            <li><strong><code>GetMap</code>:</strong> GeoServer aplica los 15 estilos SLD y devuelve imágenes PNG transparentes.</li>
+            <li><strong><code>GetLegendGraphic</code>:</strong> genera la simbología en vivo ajustada al denominador de escala actual.</li>
+            <li><strong><code>GetFeatureInfo</code>:</strong> consulta puntual devolviendo atributos y geometría en GeoJSON.</li>
+          </ul>
+        </div>
+
+        <div class="card reveal d1">
+          <span class="kicker violet" style="margin-bottom:10px;">WFS 2.0.0 + Vistas SQL</span>
+          <h3>Vectores y Geoprocesamiento</h3>
+          <ul class="check-ul">
+            <li><strong><code>GetFeature + BBOX</code>:</strong> selección espacial por rectángulo mediante <code>CQL_FILTER</code>.</li>
+            <li><strong>5 Vistas SQL (<code>viewparams</code>):</strong> búsqueda sin acentos, cercanía, simulador de obra e hitos del recorrido.</li>
+            <li><strong>Seguridad anti-SQLi:</strong> validación estricta con expresiones regulares en cada parámetro.</li>
+          </ul>
+        </div>
+
+        <div class="card reveal d2">
+          <span class="kicker rose" style="margin-bottom:10px;">WFS-T 1.1.0 + ACL</span>
+          <h3>Persistencia Transaccional</h3>
+          <ul class="check-ul">
+            <li><strong><code>Insert</code> / <code>Update</code> / <code>Delete</code>:</strong> XML + GML enviados por <code>POST</code> a <code>/geoserver/wfs</code>.</li>
+            <li>Filtro estricto por <code>ogc:FeatureId</code> al editar o eliminar una observación.</li>
+            <li><strong>ACL verificada:</strong> solo <code>tpi:observaciones</code> admite escritura; <code>tpi:provincias</code> responde <code>is read-only</code>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="pipe-bar reveal d3">
+        <div class="pipe-step"><strong>1. Evento en OpenLayers</strong><span>Clic, caja, dibujo o filtro del usuario en <code>app/app.js</code>.</span></div>
+        <div class="pipe-step"><strong>2. Petición OGC (CORS)</strong><span><code>GET</code> WMS/WFS o <code>POST</code> XML WFS-T hacia <code>:8080/geoserver</code>.</span></div>
+        <div class="pipe-step"><strong>3. Motor PostGIS</strong><span>Usa índices GiST y cálculos geodésicos en <code>geography</code> (metros reales).</span></div>
+        <div class="pipe-step"><strong>4. Respuesta Visual</strong><span>Reproyección a <code>EPSG:3857</code>, resaltado amarillo y métricas en el panel.</span></div>
+      </div>
+
+      <div class="internet-banner reveal d4">
+        <div style="font-size:28px; line-height:1;">🌐</div>
+        <div>
+          <strong>Aclaración clave sobre conexión a Internet:</strong> Únicamente el mapa base de <strong>OpenStreetMap</strong> requiere internet para descargar sus teselas. <strong>Las 47 capas del IGN, las capas de análisis, las leyendas, las consultas, el simulador, el recorrido y el alta/edición WFS-T funcionan 100% de manera local</strong> (basta destildar OSM si el aula no tiene red).
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 5. VISOR WEB INTERACTIVO ==================== -->
+  <section id="visor" class="block" data-sec="5. Visor Web y 6 Mejoras" data-speech="«Acá vemos todo lo que permite nuestra aplicación web en el puerto 8081. Además de cumplir las funciones base y arreglar el Paso 0 —donde el resaltado puntual caía desplazado por asumir EPSG:4326 en lugar del EPSG:3857 del GeoJSON—, sumamos 6 mejoras: las 47 capas agrupadas en 7 temas con filtro sin tildes, el selector para consultar incluso capas apagadas, edición de geometría y borrado por WFS-T, buscador de localidades y cercanía en metros reales, simulador de obra por tramos y el recorrido animado de sur a norte.»">
+    <div class="wrap">
+      <div class="reveal">
+        <span class="kicker">Parte a) · Funcionalidades + Valor Agregado</span>
+        <h2 class="h-sec">El Visor Web y sus <span class="txt-grad">6 Mejoras Interactivas</span></h2>
+        <p class="lead">Interfaz adaptable a escritorio (<code>1366×768</code>) y móvil (<code>375 px</code>), con tema claro/oscuro automático y sin librerías extra. Seleccioná cada herramienta:</p>
+      </div>
+
+      <div class="visor-grid reveal">
+        <div class="v-tabs" id="v-tabs">
+          <button type="button" class="v-tab active"
+            data-img="../salida/figuras/app_simulador.png"
+            data-url="http://127.0.0.1:8081 · Simulador de Obra RN 11"
+            data-title="Mejora 5 · Simulador de Obra sobre Tramos de la RN 11 (1 a 50 km)"
+            data-desc="Permite elegir cualquier subtramo (km 0 a 172,4 o botones rápidos) y un radio de 1 a 50 km. PostGIS recorta la traza con ST_LineSubstring, arma el buffer geodésico y calcula área (km²), localidades, población y puentes."
+            data-proto="Protocolo: WFS 2.0 · Vistas simulador_obra y simulador_elementos">
+            <div class="v-tab-head"><strong>Simulador de Obra RN 11</strong><span class="v-chip">Mejora 5</span></div>
+            <p>Tramo libre + radio 1–50 km → área, habitantes y puentes al vuelo.</p>
+          </button>
+
+          <button type="button" class="v-tab"
+            data-img="../salida/figuras/app_cercania.png"
+            data-url="http://127.0.0.1:8081 · Buscador y Cercanía en Metros Reales"
+            data-title="Mejora 4 · Buscador sin Acentos + Cercanía Geodésica"
+            data-desc="Con translate() en PostgreSQL encuentra 'Sáenz Peña' escribiendo 'saenz pena' (priorizando Chaco). La consulta de cercanía usa ST_DWithin sobre geography en metros reales (1 a 100 km) y dibuja el círculo geodésico."
+            data-proto="Protocolo: WFS 2.0 · Vistas buscar_localidades y cercania (geography)">
+            <div class="v-tab-head"><strong>Buscador y Cercanía Real</strong><span class="v-chip">Mejora 4</span></div>
+            <p>Ignora tildes/ñ y mide radios reales en metros sobre el elipsoide.</p>
+          </button>
+
+          <button type="button" class="v-tab"
+            data-img="../salida/figuras/app_punto.png"
+            data-url="http://127.0.0.1:8081 · Consulta Punto + Selector de Capa"
+            data-title="Paso 0 + Mejora 2 · Resaltado Exacto y Selector de Capa"
+            data-desc="Corregimos la lectura del CRS del GeoJSON (EPSG:3857) en GetFeatureInfo para que el resaltado caiga exacto sobre el puente/ruta. Además, el selector permite consultar 'Todas las visibles' o una capa puntual aunque esté apagada."
+            data-proto="Protocolo: WMS GetFeatureInfo (GeoJSON) · projDeGeoJSON()">
+            <div class="v-tab-head"><strong>Consulta Punto + Selector</strong><span class="v-chip">Paso 0 + M2</span></div>
+            <p>Resaltado sin desfasaje y consulta dirigida incluso a capas ocultas.</p>
+          </button>
+
+          <button type="button" class="v-tab"
+            data-img="../salida/figuras/app_rect.png"
+            data-url="http://127.0.0.1:8081 · 47 Capas IGN + Leyendas + Rectángulo"
+            data-title="Mejora 1 · Las 47 Capas del IGN en 7 Temas + Rectángulo"
+            data-desc="Publicamos las 47 capas del IGN más 3 de análisis/edición organizadas en 7 grupos desplegables con contadores, filtro instantáneo sin tildes, leyendas WMS por escala y selección espacial por caja (DragBox)."
+            data-proto="Protocolo: WMS GetLegendGraphic + WFS 2.0 GetFeature (BBOX)">
+            <div class="v-tab-head"><strong>47 Capas, Leyendas y Rectángulo</strong><span class="v-chip">Mejora 1</span></div>
+            <p>Catálogo completo organizado por tema, leyendas dinámicas y BBOX.</p>
+          </button>
+
+          <button type="button" class="v-tab"
+            data-img="../salida/figuras/app_alta.png"
+            data-url="http://127.0.0.1:8081 · Alta, Edición y Borrado WFS-T"
+            data-title="Mejora 3 · CRUD Completo por WFS-T (Atributos y Geometría)"
+            data-desc="Inserta Puntos, Líneas o Polígonos en PostGIS, permite arrastrar vértices en vivo con ol.interaction.Modify (WFS-T Update) y eliminar con confirmación filtrando por FeatureId, sin afectar otras filas."
+            data-proto="Protocolo: WFS-T 1.1.0 (Insert / Update / Delete) + ACL">
+            <div class="v-tab-head"><strong>Alta, Edición y Borrado WFS-T</strong><span class="v-chip">Mejora 3</span></div>
+            <p>Edición gráfica de geometría y atributos persistida en PostGIS.</p>
+          </button>
+
+          <button type="button" class="v-tab"
+            data-img="../salida/figuras/app_medir.png"
+            data-url="http://127.0.0.1:8081 · Medición Geodésica y Navegación"
+            data-title="Consigna Base · Medición Geodésica, Escala y Coordenadas"
+            data-desc="Polilínea interactiva que calcula longitudes sobre la esfera (ol.sphere.getLength) en metros o kilómetros, acompañada de barra métrica, escala numérica 1:X en vivo, coordenadas Lat/Lon y pantalla completa."
+            data-proto="Cliente: OpenLayers 10.3.1 local · ol.sphere.getLength">
+            <div class="v-tab-head"><strong>Medición y Navegación</strong><span class="v-chip">Base</span></div>
+            <p>Distancias geodésicas en m/km, escala en vivo y pantalla completa.</p>
+          </button>
+        </div>
+
+        <div class="v-screen">
+          <div class="win-top">
+            <span class="w-dot r"></span><span class="w-dot y"></span><span class="w-dot g"></span>
+            <span class="w-url" id="v-url">http://127.0.0.1:8081 · Simulador de Obra RN 11</span>
+          </div>
+          <div class="v-img-box" id="v-box" data-zoom="../salida/figuras/app_simulador.png" data-caption="Mejora 5 · Simulador de Obra sobre Tramos de la RN 11">
+            <img id="v-img" src="../salida/figuras/app_simulador.png" alt="Captura real del visor">
+          </div>
+          <div class="v-info">
+            <h4 id="v-title">Mejora 5 · Simulador de Obra sobre Tramos de la RN 11 (1 a 50 km)</h4>
+            <p id="v-desc">Permite elegir cualquier subtramo (km 0 a 172,4 o botones rápidos) y un radio de 1 a 50 km. PostGIS recorta la traza con ST_LineSubstring, arma el buffer geodésico y calcula área (km²), localidades, población y puentes.</p>
+            <div class="v-meta">
+              <span id="v-proto">Protocolo: WFS 2.0 · Vistas simulador_obra y simulador_elementos</span>
+              <span>🔍 Clic en la captura para pantalla completa</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mejora 6 Animated Banner -->
+      <div class="card rec-strip reveal d2">
+        <div>
+          <span class="kicker violet" style="margin-bottom:8px;">Mejora 6 · Animación Espacial</span>
+          <h3>Recorrido Animado Sur → Norte (172,4 km)</h3>
+          <p>Proyecta los <strong>21 puentes</strong> y las <strong>21 localidades chaqueñas</strong> sobre la línea unificada de la ruta mediante <code>ST_LineLocatePoint</code>. Incluye velocidades <code>1x / 2x / 5x</code>, pausa, deslizador manual y seguimiento de cámara.</p>
+          <div class="rec-live-tag">● km <span id="rec-km">0,0</span> / 172,4 — <span id="rec-name">Límite Sur (Santa Fe)</span></div>
+        </div>
+        <div>
+          <svg viewBox="0 0 580 104" width="100%" aria-label="Simulación de recorrido sobre la RN 11">
+            <path d="M 22 74 C 120 72, 165 34, 265 44 C 365 54, 430 74, 558 30" stroke="rgba(148,163,184,0.25)" stroke-width="8" stroke-linecap="round" fill="none"/>
+            <path id="r-line" d="M 22 74 C 120 72, 165 34, 265 44 C 365 54, 430 74, 558 30" stroke="url(#rGrad)" stroke-width="5" stroke-linecap="round" fill="none"/>
+            <defs>
+              <linearGradient id="rGrad" x1="22" y1="0" x2="558" y2="0" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#f43f5e"/><stop offset="50%" stop-color="#a855f7"/><stop offset="100%" stop-color="#38bdf8"/>
+              </linearGradient>
+            </defs>
+            <circle cx="22" cy="74" r="5" fill="#fda4af"/>
+            <circle cx="152" cy="50" r="5" fill="#e9d5ff"/>
+            <circle cx="282" cy="46" r="6" fill="#fde68a"/>
+            <circle cx="422" cy="60" r="5" fill="#e9d5ff"/>
+            <circle cx="558" cy="30" r="6" fill="#38bdf8"/>
+            <g id="r-marker">
+              <circle r="13" fill="rgba(244,63,94,0.34)"/>
+              <circle r="7" fill="#f43f5e" stroke="#fff" stroke-width="2.5"/>
+            </g>
+          </svg>
+          <div class="rec-ticks">
+            <span><strong>km 0</strong>Basail</span>
+            <span><strong>km 42</strong>Río Salado</span>
+            <span><strong>km 76</strong>Resistencia · R. Negro</span>
+            <span><strong>km 118</strong>M. Belén / Guaycurú</span>
+            <span><strong>km 172,4</strong>Río Bermejo</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 6. PARTE B: RN 11 CHACO ==================== -->
+  <section id="analisis" class="block" data-sec="6. Parte b) Resultados RN 11" data-speech="«En la Parte b) respondimos en SQL sobre geography las tres preguntas para los pliegos de la RN 11 en Chaco: primero, la traza nacional mide 172,4 km (excluyendo 31,4 km de un camino provincial de tierra rotulado 11). Segundo, en franjas excluyentes viven 360.983 chaqueños hasta 10 km y 26.080 entre 10 y 20 km; adoptamos Solo Chaco porque Corrientes capital cae en el buffer de 20 km pero pertenece a otra provincia. Tercero, identificamos 21 puentes sobre la traza combinando radio de 500 m y vecino más cercano.»">
+    <div class="wrap">
+      <div class="reveal">
+        <span class="kicker rose">Parte b) · Resultados Verificados en PostGIS</span>
+        <h2 class="h-sec">Obras de Mantenimiento en la <span class="txt-warm">RN 11 (Chaco)</span></h2>
+        <p class="lead">Consultas reproducibles en <code>analisis_b.sql</code> usando mediciones geodésicas (<code>::geography</code>) sobre el elipsoide WGS84.</p>
+      </div>
+
+      <div class="grid-2 reveal">
+        <div style="display:flex; flex-direction:column; gap:18px;">
+          <div class="card">
+            <h3>1. Longitud (172,4 km) y 2. Población Afectada</h3>
+            <p>Filtro <code>nro_ruta = '11' AND administra = 'Nacional'</code> recortado con Chaco (se excluyeron <strong>31,4 km</strong> de un camino provincial de tierra). Franjas excluyentes con <code>ST_Buffer</code> y <code>ST_Difference</code>:</p>
+            <table class="tbl">
+              <thead>
+                <tr><th>Franja (excluyente)</th><th>Loc. Chaco</th><th>Hab. (Solo Chaco)</th><th>Con otras prov.</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Hasta 10 km (0–10 km)</td><td>21</td><td><strong>360.983</strong></td><td>367.669 (26)</td></tr>
+                <tr><td>De 10 a 20 km (10–20 km)</td><td>15</td><td><strong>26.080</strong></td><td>342.862 (22)</td></tr>
+                <tr class="hl"><td>Total acumulado 0–20 km</td><td>36</td><td>387.063</td><td>710.531 (48)</td></tr>
+              </tbody>
+            </table>
+            <p style="font-size:12.8px; color:var(--muted);"><strong>Justificación Solo Chaco:</strong> <em>Corrientes</em> (316.782 hab.) cae geométricamente en la franja 10–20 km cruzando el Paraná, y <em>Gral. Lucio V. Mansilla</em> pertenece a Formosa; se reportan ambos números transparentando el criterio jurisdiccional.</p>
+          </div>
+
+          <div class="card">
+            <h3>3. Los 21 Puentes que Cruzan la Traza</h3>
+            <p>Filtro <code>ST_DWithin(geography, 500)</code> + operador KNN (<code>&lt;-&gt;</code>) exigiendo que la vía más cercana sea la RN 11 (descarta 3 puentes vecinales). Asociados a curso de agua y localidad:</p>
+            <table class="tbl" style="font-size:12.3px;">
+              <thead>
+                <tr><th>#</th><th>Curso de agua</th><th>Localidad cercana</th><th>Dist. / Material</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>1</td><td>Río Bermejo</td><td>Puerto Eva Perón (0,3 km)</td><td>2 m · Piedra</td></tr>
+                <tr><td>10–11</td><td>Arroyo Guaycurú (×2)</td><td>Campo Las Palmas</td><td>1 y 80 m · Piedra</td></tr>
+                <tr><td>15</td><td><strong>Río Tragadero</strong></td><td>Colonia Benítez (4,2 km)</td><td>157 m · Concreto</td></tr>
+                <tr><td>16</td><td><strong>Río Negro</strong></td><td>Resistencia (3,9 km)</td><td>87 m · Piedra</td></tr>
+                <tr><td>17–20</td><td>Ríos Salado, Palometa · A° Saladillo</td><td>Los Palmares → Basail</td><td>18–67 m · Piedra</td></tr>
+                <tr class="warn"><td>21*</td><td>Arroyo Palmira (gid 742)</td><td>Playa Ford (3,7 km)</td><td>286 m* · Piedra</td></tr>
+              </tbody>
+            </table>
+            <p style="font-size:12.2px; color:#fde68a;">*#21 a 286 m por generalización de la escala 1:250.000; se recomienda verificación en campo. Detalle de los 21 en <code>salida/puentes_r11.csv</code>.</p>
+          </div>
+        </div>
+
+        <div>
+          <div class="fig-pills" id="b-pills">
+            <button type="button" class="fig-pill active" data-img="../salida/figuras/fig2_buffers.png" data-cap="Figura 2 — Áreas de influencia excluyentes de 0–10 km (rojo) y 10–20 km (naranja)">Buffers 10 y 20 km</button>
+            <button type="button" class="fig-pill" data-img="../salida/figuras/fig3_localidades_puentes.png" data-cap="Figura 3 — Los 21 puentes sobre la RN 11 (violeta) y localidades abarcadas">21 Puentes y Localidades</button>
+            <button type="button" class="fig-pill" data-img="../salida/figuras/fig1_traza.png" data-cap="Figura 1 — Traza de la RN 11 en Chaco (68 tramos nacionales de asfalto: 172,4 km)">Traza RN 11 (172,4 km)</button>
+          </div>
+          <div class="white-map-box" id="b-box" data-zoom="../salida/figuras/fig2_buffers.png" data-caption="Figura 2 — Áreas de influencia excluyentes de 0–10 km (rojo) y 10–20 km (naranja)">
+            <img id="b-img" src="../salida/figuras/fig2_buffers.png" alt="Figura de análisis RN 11">
+          </div>
+          <p id="b-cap" style="text-align:center; font-size:12.8px; color:var(--muted); margin:10px 0 0;">Figura 2 — Áreas de influencia excluyentes de 0–10 km (rojo) y 10–20 km (naranja) · Clic para ampliar</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 7. PARTE C: MAPA A4 ==================== -->
+  <section id="mapa" class="block" data-sec="7. Parte c) Mapa A4" data-speech="«Para la Parte c), programamos en PyQGIS el script generar_mapa.py que construye el mapa A4 vertical a 300 DPI directamente desde PostGIS. Usamos la proyección oficial POSGAR 2007 / Argentina faja 5 (EPSG:5347) para no deformar distancias ni áreas en Chaco, con grilla exterior en grados WGS84, jerarquía visual clara, los 21 puentes, las localidades rotuladas y el cuadro con las 36 localidades listadas por franja.»">
+    <div class="wrap">
+      <div class="reveal">
+        <span class="kicker violet">Parte c) · Diseño Cartográfico (Unidad 2)</span>
+        <h2 class="h-sec">Mapa Cartográfico <span class="txt-grad">A4 a 300 DPI (PyQGIS)</span></h2>
+        <p class="lead">Automatizado en <code>mapa/generar_mapa.py</code> sobre proyección plana oficial <code>POSGAR 2007 / Argentina faja 5 (EPSG:5347)</code>.</p>
+      </div>
+
+      <div class="grid-2 reveal" style="align-items:center;">
+        <div class="white-map-box" data-zoom="../salida/mapa_r11_chaco_A4_prev.png" data-caption="Mapa A4 final — Ruta Nacional 11 en la provincia del Chaco (300 DPI · EPSG:5347)">
+          <img src="../salida/mapa_r11_chaco_A4_prev.png" alt="Mapa A4 RN 11 en Chaco" style="max-height:610px;">
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <div class="card">
+            <h3>Decisiones de Diseño Cartográfico</h3>
+            <ul class="check-ul">
+              <li><strong>Proyección correcta:</strong> <code>EPSG:5347</code> (Gauss-Krüger faja 5, meridiano central 60°O) ideal para la extensión del Chaco, acompañada de grilla en grados <code>WGS84</code>.</li>
+              <li><strong>Jerarquía visual:</strong> Chaco resaltado en crema cálido sobre provincias limítrofes neutras; RN 11 en bordó con halo blanco para despegarse de los buffers rojo/naranja.</li>
+              <li><strong>Comunicación completa:</strong> 21 puentes, red vial nacional/provincial, ríos principales, lagunas/bañados, rótulos desde 500 hab. y <strong>lista completa de las 36 localidades</strong> en el cuadro lateral.</li>
+              <li><strong>Elementos formales:</strong> Título, subtítulo, flecha norte, barra y escala numérica (<code>1:2.814.085</code>), referencias a 2 columnas, mapa de ubicación en Argentina y pie institucional.</li>
+            </ul>
+          </div>
+          <div style="display:flex; gap:12px; flex-wrap:wrap;">
+            <a class="btn btn-glow" href="../salida/mapa_r11_chaco_A4.pdf" target="_blank">Abrir Mapa A4 (PDF) ↗</a>
+            <a class="btn btn-glass" href="../salida/INFORME_TPI_SIG.pdf" target="_blank">Abrir Informe Técnico (PDF) ↗</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 8. VERIFICACIÓN Y DEMO EN VIVO ==================== -->
+  <section id="demo" class="block" data-sec="8. Verificación y Demo" data-speech="«Antes de pasar al visor en vivo, validamos todo de punta a punta con verificar.sh: las 47 tablas cargadas, los números de la RN 11, las 56 capas y vistas en WMS y WFS, un ciclo completo de alta, edición y borrado por WFS-T sin dejar datos basura, y el bloqueo de seguridad sobre provincias, obteniendo RESULTADO: TODO OK. Ahora pasamos a la pestaña del visor en 127.0.0.1:8081 para mostrarlo funcionando en tiempo real.»">
+    <div class="wrap">
+      <div class="reveal">
+        <span class="kicker emerald">Calidad Verificada &amp; Cierre</span>
+        <h2 class="h-sec">Verificación Automática y <span class="txt-grad">Demo en Vivo</span></h2>
+        <p class="lead">Suite <code>sh verificar.sh</code> aprobada al 100% y recorrido práctico de 6 pasos sobre la aplicación web (podés ir marcando cada paso al demostrarlo).</p>
+      </div>
+
+      <div class="grid-2 reveal">
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div class="term-box">
+            <div class="win-top">
+              <span class="w-dot r"></span><span class="w-dot y"></span><span class="w-dot g"></span>
+              <span class="w-url">Git Bash — sh verificar.sh</span>
+            </div>
+            <pre><span class="dm">$ sh verificar.sh</span>
+<span class="hi">== Base y analisis</span>
+<span class="ok">OK</span>     tablas del IGN: 47 (vacias: 0)
+<span class="ok">OK</span>     km de la RN11 en Chaco: 172.4 · puentes: 21
+<span class="ok">OK</span>     habitantes Chaco 0-10 km: 360983 / 10-20 km: 26080
+
+<span class="hi">== GeoServer (WMS / WFS / 5 Vistas SQL)</span>
+<span class="ok">OK</span>     capas IGN faltantes en WMS y WFS (de 47): 0
+<span class="ok">OK</span>     GetMap · GetLegendGraphic · GetFeatureInfo (EPSG:3857)
+<span class="ok">OK</span>     buscar_localidades ("saenz pena" → Sáenz Peña)
+<span class="ok">OK</span>     cercania (15 km) · simulador_obra · recorrido_hitos (21)
+
+<span class="hi">== Visor y WFS-T (2 filas de prueba, sin dejar basura)</span>
+<span class="ok">OK</span>     Insert → Update (nombre + geom) → Delete selectivo
+<span class="ok">OK</span>     WFS-T anonimo bloqueado en provincias (is read-only)
+
+<span class="ok">RESULTADO: TODO OK</span></pre>
+          </div>
+          <div class="card" style="padding:16px 20px;">
+            <p style="font-size:13px;"><strong>Atajos de exposición en esta página:</strong> <code>Espacio</code> / <code>↓</code> siguiente sección · <code>↑</code> sección anterior · <code>N</code> abrir/cerrar guía de voz · <code>F</code> pantalla completa · clic en cualquier imagen para ampliar.</p>
+          </div>
+        </div>
+
+        <div>
+          <div class="demo-steps">
+            <div class="d-item"><span class="d-num">1</span><div><strong>Capas (47 IGN) y Leyenda WMS</strong><span>Filtrar "educacion", prender capa, abrir Leyenda de Red vial y mostrar escala viva.</span></div></div>
+            <div class="d-item"><span class="d-num">2</span><div><strong>Consulta Punto + Selector + Rectángulo</strong><span>Puente Río Negro (resaltado exacto), consultar capa apagada y arrastrar caja WFS.</span></div></div>
+            <div class="d-item"><span class="d-num">3</span><div><strong>Medición, Buscador sin tildes y Cercanía Real</strong><span>Medir distancia, buscar "saenz pena" y Cercanos a 15 km desde Resistencia.</span></div></div>
+            <div class="d-item"><span class="d-num">4</span><div><strong>Simulador de Obra RN 11</strong><span>Completa 10 km (360.983 hab., 21 puentes), 20 km (387.063) y tramo 50–100 km.</span></div></div>
+            <div class="d-item"><span class="d-num">5</span><div><strong>Recorrido Animado RN 11</strong><span>Velocidad 5x de sur a norte avisando puentes y localidades, pausar y salir.</span></div></div>
+            <div class="d-item"><span class="d-num">6</span><div><strong>Alta, Edición de Geometría y Borrado (WFS-T)</strong><span>Crear punto en PostGIS, moverlo con Editar geometría, actualizar y borrar.</span></div></div>
+          </div>
+
+          <div style="margin-top:18px; display:flex; gap:12px; flex-wrap:wrap;">
+            <a class="btn btn-rose btn-lg" href="http://127.0.0.1:8081" target="_blank" rel="noopener">🚀 Lanzar Demo en Vivo (127.0.0.1:8081)</a>
+            <a class="btn btn-glass btn-lg" href="http://127.0.0.1:8080/geoserver" target="_blank" rel="noopener">GeoServer ↗</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div style="color:#fff; font-weight:800; font-size:16px; margin-bottom:4px;">¡Muchas gracias! — Grupo 6 · Sistemas de Información Geográfica (UTN FRRe · 2026)</div>
+    <div>Figueroa, Cristian Gabriel · Scacciaferro Wyss, Santiago Vicente · Suarez Zeniquel, Tomas Alfonso</div>
+  </div>
+</footer>
+
+<!-- Teleprompter Drawer -->
+<aside id="teleprompter" aria-live="polite">
+  <div class="tp-top">
+    <span id="tp-sec">1. Inicio y Portada</span>
+    <span>Guía de Voz · Tecla N para cerrar</span>
+  </div>
+  <p id="tp-text"></p>
+</aside>
+
+<!-- Lightbox -->
+<div id="lightbox" role="dialog" aria-label="Imagen ampliada">
+  <img id="lb-img" src="" alt="">
+  <p id="lb-cap"></p>
+</div>
+
+<script>
+(() => {
+  // 1. Subtle interactive GIS network canvas background
+  const cvs = document.getElementById('bg-canvas');
+  const ctx = cvs.getContext('2d');
+  let W = 0, H = 0;
+  const pts = Array.from({ length: 38 }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    vx: (Math.random() - 0.5) * 0.00022,
+    vy: (Math.random() - 0.5) * 0.00022,
+    r: 1.4 + Math.random() * 1.8
+  }));
+  function resize() {
+    W = cvs.width = window.innerWidth;
+    H = cvs.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function drawBg() {
+    ctx.clearRect(0, 0, W, H);
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      a.x += a.vx; a.y += a.vy;
+      if (a.x < 0 || a.x > 1) a.vx *= -1;
+      if (a.y < 0 || a.y > 1) a.vy *= -1;
+      const ax = a.x * W, ay = a.y * H;
+      for (let j = i + 1; j < pts.length; j++) {
+        const b = pts[j];
+        const bx = b.x * W, by = b.y * H;
+        const d = Math.hypot(ax - bx, ay - by);
+        if (d < 175) {
+          ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - d / 175) * 0.14})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(bx, by);
+          ctx.stroke();
+        }
+      }
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.45)';
+      ctx.beginPath();
+      ctx.arc(ax, ay, a.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    requestAnimationFrame(drawBg);
+  }
+  requestAnimationFrame(drawBg);
+
+  // 2. Scroll tracking, active section, side dots & teleprompter sync
+  const pBar = document.getElementById('progress-bar');
+  const blocks = Array.from(document.querySelectorAll('section.block'));
+  const navAs = Array.from(document.querySelectorAll('.nav-pills a'));
+  const dotAs = Array.from(document.querySelectorAll('.side-dots a'));
+  const tpSec = document.getElementById('tp-sec');
+  const tpText = document.getElementById('tp-text');
+  let activeIdx = 0;
+
+  function onScroll() {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    pBar.style.width = (max > 0 ? (window.scrollY / max) * 100 : 0) + '%';
+
+    const probe = window.scrollY + window.innerHeight * 0.38;
+    blocks.forEach((b, i) => { if (b.offsetTop <= probe) activeIdx = i; });
+    const cur = blocks[activeIdx];
+    if (cur) {
+      navAs.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + cur.id));
+      dotAs.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + cur.id));
+      tpSec.textContent = cur.dataset.sec || '';
+      tpText.textContent = cur.dataset.speech || '';
+    }
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // 3. Reveal & animated counters
+  const revObs = new IntersectionObserver((ents) => {
+    ents.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add('in'); revObs.unobserve(e.target); }
+    });
+  }, { threshold: 0.12 });
+  document.querySelectorAll('.reveal').forEach((el) => revObs.observe(el));
+
+  const cntObs = new IntersectionObserver((ents) => {
+    ents.forEach((e) => {
+      if (!e.isIntersecting) return;
+      const el = e.target;
+      const target = parseFloat(el.dataset.count);
+      const dec = parseInt(el.dataset.dec || '0', 10);
+      const suf = el.dataset.suf || '';
+      const t0 = performance.now();
+      const dur = 1300;
+      function step(now) {
+        const p = Math.min(1, (now - t0) / dur);
+        const v = target * (1 - Math.pow(1 - p, 3));
+        el.textContent = (dec ? v.toFixed(dec).replace('.', ',') : Math.round(v).toLocaleString('es-AR')) + suf;
+        if (p < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+      cntObs.unobserve(el);
+    });
+  }, { threshold: 0.35 });
+  document.querySelectorAll('[data-count]').forEach((el) => cntObs.observe(el));
+
+  // 4. Spotlight hover on cards
+  document.querySelectorAll('.card').forEach((c) => {
+    c.addEventListener('mousemove', (e) => {
+      const r = c.getBoundingClientRect();
+      c.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      c.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+  });
+
+  // 5. Interactive Docker Architecture Explorer
+  const svcData = {
+    postgis: {
+      title: 'PostgreSQL 16 + PostGIS 3.5',
+      desc: 'Motor espacial central publicado en <code>127.0.0.1:5440</code> (base <code>ign</code>, usuario <code>gis</code>). Almacena los 47 shapefiles del IGN en <code>EPSG:4326</code> con índices GiST, la tabla editable <code>ign.observaciones</code> y las 5 tablas derivadas del esquema <code>analisis</code>.',
+      bullets: [
+        '<code>preparar_base.sql</code>: activa PostGIS y crea <code>ign.observaciones</code>.',
+        '<code>analisis_b.sql</code>: calcula traza, línea sur→norte, buffers excluyentes y los 21 puentes usando <code>geography</code> (metros reales).',
+        'Volumen persistente <code>pgdata</code> (con <code>docker compose stop</code> no se pierde nada).'
+      ],
+      file: 'Archivos: <code>docker/compose.yml</code> · <code>preparar_base.sql</code> · <code>analisis_b.sql</code>'
+    },
+    geoserver: {
+      title: 'GeoServer 2.27.1 (Servidor OGC)',
+      desc: 'Corre en <code>http://127.0.0.1:8080/geoserver</code> con CORS activo. Se configura 100% sin clics manuales vía API REST mediante <code>geoserver/publicar.sh</code>.',
+      bullets: [
+        'Workspace <code>tpi</code> conectado a 2 almacenes PostGIS (<code>ign</code> y <code>analisis</code>).',
+        'Publica 47 capas IGN + 4 de análisis/edición + 5 vistas SQL parametrizadas con validación Regex = <strong>56 capas/vistas</strong> y <strong>15 estilos SLD</strong>.',
+        'Habilita WFS-T y regla ACL permitiendo escritura anónima <em>solo</em> en <code>tpi:observaciones</code>.'
+      ],
+      file: 'Archivos: <code>geoserver/publicar.sh</code> · <code>geoserver/styles/*.sld</code>'
+    },
+    web: {
+      title: 'nginx 1.27 + Visor OpenLayers 10.3.1',
+      desc: 'Publicado en <code>http://127.0.0.1:8081</code>. Aplicación web ligera en HTML, CSS y JavaScript puro, sin frameworks externos ni compilación.',
+      bullets: [
+        'OpenLayers 10.3.1 servido localmente desde <code>app/lib/ol.js</code>.',
+        'Incluye navegación, 50 capas en 7 temas, leyendas WMS, consultas punto/rectángulo, medición, CRUD WFS-T, cercanía, simulador y recorrido.',
+        'Soporta tema claro/oscuro automático y resoluciones desde <code>1366×768</code> hasta móvil <code>375 px</code>.'
+      ],
+      file: 'Archivos: <code>app/index.html</code> · <code>app/app.js</code> · <code>app/style.css</code>'
+    },
+    qgis: {
+      title: 'QGIS 4.2 / GDAL 3.10 (Contenedor Tools)',
+      desc: 'Corre sin ventana gráfica (<code>QT_QPA_PLATFORM=offscreen</code>) para automatizar la ingesta de datos y la producción cartográfica.',
+      bullets: [
+        '<code>cargar_capas.sh</code>: usa <code>ogr2ogr</code> para importar los 47 shapefiles convirtiendo <code>LATIN1 → UTF-8</code> y promoviendo a <code>MULTI</code>.',
+        '<code>mapa/generar_mapa.py</code>: usa PyQGIS para exportar <code>mapa_r11_chaco_A4.pdf</code> a 300 DPI en <code>EPSG:5347</code>.',
+        '<code>mapa/figuras.py</code>: genera automáticamente las figuras cartográficas del informe.'
+      ],
+      file: 'Archivos: <code>cargar_capas.sh</code> · <code>mapa/generar_mapa.py</code> · <code>mapa/figuras.py</code>'
+    }
+  };
+
+  function selectSvc(key) {
+    const d = svcData[key];
+    if (!d) return;
+    document.querySelectorAll('#svc-pills .svc-pill').forEach((b) => b.classList.toggle('active', b.dataset.svc === key));
+    document.getElementById('svc-title').textContent = d.title;
+    document.getElementById('svc-desc').innerHTML = d.desc;
+    document.getElementById('svc-bullets').innerHTML = d.bullets.map((x) => `<li>${x}</li>`).join('');
+    document.getElementById('svc-file').innerHTML = d.file;
+  }
+  document.querySelectorAll('[data-svc]').forEach((el) => {
+    el.addEventListener('click', () => selectSvc(el.dataset.svc));
+  });
+
+  // 6. Visor Showcase Tabs
+  const vTabs = Array.from(document.querySelectorAll('#v-tabs .v-tab'));
+  const vBox = document.getElementById('v-box');
+  const vImg = document.getElementById('v-img');
+  const vUrl = document.getElementById('v-url');
+  const vTitle = document.getElementById('v-title');
+  const vDesc = document.getElementById('v-desc');
+  const vProto = document.getElementById('v-proto');
+
+  vTabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      vTabs.forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      vBox.classList.add('fade');
+      setTimeout(() => {
+        vImg.src = btn.dataset.img;
+        vBox.dataset.zoom = btn.dataset.img;
+        vBox.dataset.caption = btn.dataset.title;
+        vUrl.textContent = btn.dataset.url;
+        vTitle.textContent = btn.dataset.title;
+        vDesc.textContent = btn.dataset.desc;
+        vProto.textContent = btn.dataset.proto;
+        vBox.classList.remove('fade');
+      }, 140);
+    });
+  });
+
+  // 7. Animated RN 11 Recorrido Marker
+  const rLine = document.getElementById('r-line');
+  const rMarker = document.getElementById('r-marker');
+  const recKm = document.getElementById('rec-km');
+  const recName = document.getElementById('rec-name');
+  const stops = [
+    [0, 'Límite Sur (Santa Fe)'],
+    [14, 'Puente A° Palmira / Basail'],
+    [42, 'Puente Río Salado'],
+    [72, 'Localidad: Resistencia (274.490 hab.)'],
+    [79, 'Puente Río Negro (Resistencia)'],
+    [91, 'Puente Río Tragadero (Col. Benítez)'],
+    [118, 'Puentes A° Guaycurú · Margarita Belén'],
+    [154, 'A° Cangüí Grande · Tacuari'],
+    [170, 'Puente Río Bermejo (Pto. Eva Perón)']
+  ];
+  if (rLine && rMarker) {
+    const totalLen = rLine.getTotalLength();
+    const startT = performance.now();
+    function tickRoute(now) {
+      const f = ((now - startT) % 11500) / 11500;
+      const pt = rLine.getPointAtLength(f * totalLen);
+      rMarker.setAttribute('transform', `translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})`);
+      const km = f * 172.4;
+      recKm.textContent = km.toFixed(1).replace('.', ',');
+      let label = stops[0][1];
+      for (const [k, n] of stops) if (km >= k) label = n;
+      recName.textContent = label;
+      requestAnimationFrame(tickRoute);
+    }
+    requestAnimationFrame(tickRoute);
+  }
+
+  // 8. Parte b) Figure Switcher
+  const bPills = Array.from(document.querySelectorAll('#b-pills .fig-pill'));
+  const bBox = document.getElementById('b-box');
+  const bImg = document.getElementById('b-img');
+  const bCap = document.getElementById('b-cap');
+  bPills.forEach((p) => {
+    p.addEventListener('click', () => {
+      bPills.forEach((x) => x.classList.remove('active'));
+      p.classList.add('active');
+      bImg.src = p.dataset.img;
+      bBox.dataset.zoom = p.dataset.img;
+      bBox.dataset.caption = p.dataset.cap;
+      bCap.textContent = p.dataset.cap + ' · Clic para ampliar';
+    });
+  });
+
+  // 9. Demo checklist toggle
+  document.querySelectorAll('.d-item').forEach((it) => {
+    it.addEventListener('click', () => it.classList.toggle('done'));
+  });
+
+  // 10. Lightbox, Fullscreen, Teleprompter & Keyboard Navigation
+  const lb = document.getElementById('lightbox');
+  const lbImg = document.getElementById('lb-img');
+  const lbCap = document.getElementById('lb-cap');
+  document.querySelectorAll('[data-zoom]').forEach((el) => {
+    el.addEventListener('click', () => {
+      lbImg.src = el.dataset.zoom;
+      lbCap.textContent = el.dataset.caption || '';
+      lb.classList.add('open');
+    });
+  });
+  lb.addEventListener('click', () => lb.classList.remove('open'));
+
+  const tp = document.getElementById('teleprompter');
+  const btnTp = document.getElementById('btn-tp');
+  function toggleTp() {
+    tp.classList.toggle('open');
+    btnTp.classList.toggle('on', tp.classList.contains('open'));
+  }
+  btnTp.addEventListener('click', toggleTp);
+
+  function toggleFs() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else document.exitFullscreen().catch(() => {});
+  }
+  document.getElementById('btn-fs').addEventListener('click', toggleFs);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      lb.classList.remove('open');
+      tp.classList.remove('open');
+      btnTp.classList.remove('on');
+      return;
+    }
+    if (lb.classList.contains('open')) return;
+    if (e.key === 'n' || e.key === 'N') { toggleTp(); }
+    else if (e.key === 'f' || e.key === 'F') { toggleFs(); }
+    else if (e.key === 'PageDown' || (e.key === ' ' && !['BUTTON', 'A'].includes(document.activeElement.tagName))) {
+      e.preventDefault();
+      const next = blocks[Math.min(blocks.length - 1, activeIdx + 1)];
+      if (next) next.scrollIntoView({ behavior: 'smooth' });
+    } else if (e.key === 'PageUp') {
+      e.preventDefault();
+      const prev = blocks[Math.max(0, activeIdx - 1)];
+      if (prev) prev.scrollIntoView({ behavior: 'smooth' });
+    }
+  });
+})();
+</script>
+</body>
+</html>
