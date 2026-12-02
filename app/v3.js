@@ -1925,6 +1925,234 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     if (T.consultarCercania) T.consultarCercania(ctxLonLat.lon, ctxLonLat.lat);
   });
 
+  // =========================================================================
+  // 16. BUSCADOR DE SITIO ÓPTIMO — ANÁLISIS MULTICRITERIO (MCDA)
+  // =========================================================================
+  const mcdaSrc = new ol.source.Vector();
+  const mcdaLayer = new ol.layer.Vector({
+    source: mcdaSrc,
+    zIndex: 993,
+    style: (f) => {
+      if (f.get('tipo') === 'Zona') {
+        return new ol.style.Style({
+          fill: new ol.style.Fill({ color: 'rgba(16,185,129,.28)' }),
+          stroke: new ol.style.Stroke({ color: '#059669', width: 2.5 }),
+        });
+      }
+      return new ol.style.Style({
+        image: new ol.style.Circle({
+          radius: 7,
+          fill: new ol.style.Fill({ color: '#10b981' }),
+          stroke: new ol.style.Stroke({ color: '#ffffff', width: 2.5 }),
+        }),
+      });
+    },
+  });
+  map.addLayer(mcdaLayer);
+
+  const mcdaResEl = $('#mcda-resumen');
+  $('#mcda-ruta')?.addEventListener('input', (e) => { if ($('#mcda-ruta-val')) $('#mcda-ruta-val').textContent = `${e.target.value} km`; });
+  $('#mcda-agua')?.addEventListener('input', (e) => { if ($('#mcda-agua-val')) $('#mcda-agua-val').textContent = `${Number(e.target.value).toLocaleString('es-AR')} m`; });
+  $('#mcda-pob')?.addEventListener('input', (e) => { if ($('#mcda-pob-val')) $('#mcda-pob-val').textContent = `${e.target.value} km`; });
+
+  async function ejecutarSitioOptimo() {
+    const rutaKm = Number($('#mcda-ruta')?.value || 5);
+    const aguaM = Number($('#mcda-agua')?.value || 500);
+    const pobKm = Number($('#mcda-pob')?.value || 15);
+    const minHab = Number($('#mcda-minhab')?.value || 5000);
+    const soloR11 = Number($('#mcda-red')?.value ?? 1);
+    const vp = `ruta_km:${rutaKm};agua_m:${aguaM};pob_km:${pobKm};min_hab:${minHab};solo_r11:${soloR11}`;
+    const u = `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:sitio_optimo&outputFormat=application/json&srsName=EPSG:4326&viewparams=${encodeURIComponent(vp)}`;
+    if (mcdaResEl) mcdaResEl.innerHTML = '<p class="hint">Calculando intersección multicriterio en PostGIS…</p>';
+    msg('Calculando sitio óptimo MCDA en PostGIS…');
+    try {
+      const j = await fetchJsonCached(u);
+      const feats = new ol.format.GeoJSON().readFeatures(j, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() });
+      mcdaSrc.clear();
+      if (!feats.length) {
+        if (mcdaResEl) mcdaResEl.innerHTML = '<p class="hint">Ninguna zona cumple todos los criterios a la vez. Probá ampliar las distancias o bajar el resguardo hídrico.</p>';
+        msg('MCDA: sin zonas que cumplan todos los criterios');
+        return;
+      }
+      feats.forEach((f) => mcdaSrc.addFeature(f));
+      const zona = feats.find((f) => f.get('tipo') === 'Zona') || feats[0];
+      const cands = feats.filter((f) => f.get('tipo') === 'Candidata');
+      const p = zona.getProperties();
+      const ext = mcdaSrc.getExtent();
+      if (!ol.extent.isEmpty(ext)) view.fit(ext, { maxZoom: 11, padding: [55, 55, 55, 55], duration: 350 });
+
+      // Cargar en sel para permitir inspección y exportación CSV/GeoJSON
+      sel.clear();
+      feats.forEach((f) => sel.addFeature(f.clone()));
+
+      const nfmt = (v) => Number(v || 0).toLocaleString('es-AR');
+      const listaHtml = cands.length
+        ? `<ul class="mcda-list">${cands.map((f, idx) => `<li data-mc="${idx}"><strong>${esc(f.get('nombre'))}</strong><span>${esc(f.get('detalle') || '')}</span></li>`).join('')}</ul>`
+        : '<p class="hint">La zona apta es rural (sin centros urbanos dentro del polígono).</p>';
+      if (mcdaResEl) {
+        mcdaResEl.innerHTML = `<div class="sim-stats">
+          <div class="sim-stat"><span>Superficie apta</span><strong>${nfmt(p.area_km2)} km²</strong><span>${p.pct_chaco}% del Chaco</span></div>
+          <div class="sim-stat"><span>Candidatas</span><strong>${p.candidatas}</strong><span>localidades en zona</span></div>
+        </div>${listaHtml}`;
+        mcdaResEl.querySelectorAll('li[data-mc]').forEach((li) => {
+          li.addEventListener('click', () => {
+            const f = cands[Number(li.dataset.mc)];
+            if (f && f.getGeometry()) view.fit(f.getGeometry().getExtent(), { maxZoom: 13, padding: [50, 50, 50, 50], duration: 300 });
+          });
+        });
+      }
+      msg(`Sitio óptimo MCDA: ${nfmt(p.area_km2)} km² aptos · ${p.candidatas} localidad(es)`);
+    } catch (err) {
+      if (mcdaResEl) mcdaResEl.innerHTML = '<p class="hint">Error al calcular sitio óptimo.</p>';
+      msg('Error en análisis multicriterio');
+      console.error(err);
+    }
+  }
+
+  function limpiarMcda(silencioso = false) {
+    mcdaSrc.clear();
+    if (mcdaResEl) mcdaResEl.innerHTML = '';
+    if (!silencioso) { sel.clear(); msg('Análisis de sitio óptimo limpiado'); }
+  }
+  $('#btn-mcda-go')?.addEventListener('click', ejecutarSitioOptimo);
+  $('#btn-mcda-clear')?.addEventListener('click', () => limpiarMcda(false));
+  $('#limpiar')?.addEventListener('click', () => limpiarMcda(true));
+
+  // =========================================================================
+  // 17. SEMÁFORO DE EXPOSICIÓN HÍDRICA (RIESGO POR PROXIMIDAD AL AGUA)
+  // =========================================================================
+  const hidroSrc = new ol.source.Vector();
+  const HIDRO_STYLES = {
+    ALTO: new ol.style.Style({ image: new ol.style.Circle({ radius: 7.5, fill: new ol.style.Fill({ color: '#dc2626' }), stroke: new ol.style.Stroke({ color: '#ffffff', width: 2 }) }) }),
+    MEDIO: new ol.style.Style({ image: new ol.style.Circle({ radius: 6.2, fill: new ol.style.Fill({ color: '#d97706' }), stroke: new ol.style.Stroke({ color: '#ffffff', width: 1.8 }) }) }),
+    BAJO: new ol.style.Style({ image: new ol.style.Circle({ radius: 4.8, fill: new ol.style.Fill({ color: '#16a34a' }), stroke: new ol.style.Stroke({ color: '#ffffff', width: 1.5 }) }) }),
+  };
+  let hidroFiltros = { ALTO: true, MEDIO: true, BAJO: true };
+  let hidroTodasFeats = [];
+
+  const hidroLayer = new ol.layer.Vector({
+    source: hidroSrc,
+    zIndex: 996,
+    style: (f) => {
+      const r = f.get('riesgo') || 'BAJO';
+      return hidroFiltros[r] ? (HIDRO_STYLES[r] || HIDRO_STYLES.BAJO) : null;
+    },
+  });
+  map.addLayer(hidroLayer);
+
+  const hidroResEl = $('#hidro-resumen');
+  $('#hidro-alto')?.addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    if ($('#hidro-alto-val')) $('#hidro-alto-val').textContent = `${v.toLocaleString('es-AR')} m`;
+    const mInp = $('#hidro-medio');
+    if (mInp && Number(mInp.value) <= v) {
+      mInp.value = String(v + 200);
+      if ($('#hidro-medio-val')) $('#hidro-medio-val').textContent = `${Number(mInp.value).toLocaleString('es-AR')} m`;
+    }
+  });
+  $('#hidro-medio')?.addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    if ($('#hidro-medio-val')) $('#hidro-medio-val').textContent = `${v.toLocaleString('es-AR')} m`;
+  });
+
+  function poblarResultadosHidro() {
+    const visibles = hidroTodasFeats.filter((f) => hidroFiltros[f.get('riesgo') || 'BAJO']);
+    sel.clear();
+    visibles.forEach((f) => sel.addFeature(f.clone()));
+    const cont = $('#res');
+    if (cont) {
+      const capaNom = (hidroTodasFeats[0] && hidroTodasFeats[0].get('capa')) || 'Elementos';
+      cont.innerHTML = `<p class="hint">Exposición hídrica: ${esc(capaNom)} (${visibles.length} mostrados · ordenados por cercanía al agua)</p>`;
+      ['ALTO', 'MEDIO', 'BAJO'].forEach((niv) => {
+        if (!hidroFiltros[niv]) return;
+        const grupo = visibles.filter((f) => f.get('riesgo') === niv);
+        if (!grupo.length) return;
+        const d = document.createElement('div'); d.className = 'grp';
+        d.innerHTML = `<h4>Riesgo ${niv} (${grupo.length})</h4>`;
+        grupo.slice(0, 60).forEach((f) => {
+          const p = f.getProperties();
+          const det = document.createElement('details'); det.className = 'feat';
+          const distTxt = formatear(Number(p.dist_agua_m || 0));
+          det.innerHTML = `<summary>${esc(p.nombre)} · ${esc(distTxt)}</summary><table><tr><td>riesgo</td><td>${esc(p.riesgo)}</td></tr><tr><td>distancia al agua</td><td>${esc(distTxt)} (${esc(p.dist_agua_m)} m)</td></tr><tr><td>cuerpo cercano</td><td>${esc(p.cuerpo_agua || '')}</td></tr>${p.detalle ? `<tr><td>detalle</td><td>${esc(p.detalle)}</td></tr>` : ''}</table>`;
+          det.addEventListener('toggle', () => {
+            if (!det.open || !f.getGeometry()) return;
+            view.fit(f.getGeometry().getExtent(), { maxZoom: 14, padding: [50, 50, 50, 50], duration: 250 });
+          });
+          d.appendChild(det);
+        });
+        cont.appendChild(d);
+      });
+    }
+    actualizarBadgeResultados(visibles.length);
+  }
+
+  async function ejecutarExposicionHidrica() {
+    const capa = $('#hidro-capa')?.value || 'edif_educacion';
+    const altoM = Number($('#hidro-alto')?.value || 300);
+    const medioM = Math.max(altoM + 50, Number($('#hidro-medio')?.value || 1000));
+    const vp = `capa:${capa};alto_m:${altoM};medio_m:${medioM}`;
+    const u = `${OWS}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${WS}:exposicion_hidrica&outputFormat=application/json&srsName=EPSG:4326&viewparams=${encodeURIComponent(vp)}`;
+    if (hidroResEl) hidroResEl.innerHTML = '<p class="hint">Evaluando distancias reales a cursos y espejos de agua en PostGIS…</p>';
+    msg('Calculando exposición hídrica en PostGIS…');
+    try {
+      const j = await fetchJsonCached(u);
+      const feats = new ol.format.GeoJSON().readFeatures(j, { dataProjection: 'EPSG:4326', featureProjection: view.getProjection() });
+      hidroTodasFeats = feats;
+      hidroFiltros = { ALTO: true, MEDIO: true, BAJO: true };
+      hidroSrc.clear();
+      hidroSrc.addFeatures(feats);
+      if (!feats.length) {
+        if (hidroResEl) hidroResEl.innerHTML = '<p class="hint">Sin elementos para evaluar en Chaco.</p>';
+        msg('Sin elementos en exposición hídrica');
+        return;
+      }
+      const ext = hidroSrc.getExtent();
+      if (!ol.extent.isEmpty(ext)) view.fit(ext, { maxZoom: 10, padding: [50, 50, 50, 50], duration: 350 });
+
+      const cAlto = feats.filter((f) => f.get('riesgo') === 'ALTO').length;
+      const cMedio = feats.filter((f) => f.get('riesgo') === 'MEDIO').length;
+      const cBajo = feats.filter((f) => f.get('riesgo') === 'BAJO').length;
+      const tot = feats.length;
+      const pct = (n) => Math.round((n * 100) / tot);
+
+      if (hidroResEl) {
+        hidroResEl.innerHTML = `<div class="sem-grid">
+          <button type="button" class="sem-card alto" data-sem="ALTO" title="Clic para filtrar riesgo ALTO"><span>ALTO</span><strong>${cAlto}</strong><small>${pct(cAlto)}% (≤${altoM} m)</small></button>
+          <button type="button" class="sem-card medio" data-sem="MEDIO" title="Clic para filtrar riesgo MEDIO"><span>MEDIO</span><strong>${cMedio}</strong><small>${pct(cMedio)}% (≤${medioM} m)</small></button>
+          <button type="button" class="sem-card bajo" data-sem="BAJO" title="Clic para filtrar riesgo BAJO"><span>BAJO</span><strong>${cBajo}</strong><small>${pct(cBajo)}% (&gt;${medioM} m)</small></button>
+        </div>
+        <p class="hint" style="margin-top:6px">Tocá cada tarjeta para prender/apagar ese nivel. Detalle completo en <strong>Resultados</strong>.</p>
+        <button type="button" id="btn-hidro-csv" class="coord-copy-full" style="margin-top:4px">Exportar diagnóstico a CSV</button>`;
+        hidroResEl.querySelectorAll('.sem-card[data-sem]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const k = b.dataset.sem;
+            hidroFiltros[k] = !hidroFiltros[k];
+            b.classList.toggle('inactivo', !hidroFiltros[k]);
+            hidroLayer.changed();
+            poblarResultadosHidro();
+          });
+        });
+        hidroResEl.querySelector('#btn-hidro-csv')?.addEventListener('click', () => exportarSeleccion('csv'));
+      }
+      poblarResultadosHidro();
+      msg(`Exposición hídrica (${tot}): ${cAlto} ALTO · ${cMedio} MEDIO · ${cBajo} BAJO`);
+    } catch (err) {
+      if (hidroResEl) hidroResEl.innerHTML = '<p class="hint">Error al evaluar exposición hídrica.</p>';
+      msg('Error en exposición hídrica');
+      console.error(err);
+    }
+  }
+
+  function limpiarHidro(silencioso = false) {
+    hidroTodasFeats = [];
+    hidroSrc.clear();
+    if (hidroResEl) hidroResEl.innerHTML = '';
+    if (!silencioso) { sel.clear(); actualizarBadgeResultados(0); msg('Semáforo de exposición hídrica limpiado'); }
+  }
+  $('#btn-hidro-go')?.addEventListener('click', ejecutarExposicionHidrica);
+  $('#btn-hidro-clear')?.addEventListener('click', () => limpiarHidro(false));
+  $('#limpiar')?.addEventListener('click', () => limpiarHidro(true));
+
   // Exponer funciones v3 en window.__tpi
   Object.assign(T, {
     setMapaLimpio,
@@ -1942,6 +2170,8 @@ Si no se especifica provincia ni localidad, usá prov:"Chaco". Si mencionan "zon
     activarMapaCalor,
     limpiarMapaCalor,
     irACoordenada,
+    ejecutarSitioOptimo,
+    ejecutarExposicionHidrica,
     limpiarCacheWfs: () => { wfsCache.clear(); actualizarInfoCache(); },
     onCapasChange: () => renderLeyendasActivas(false),
   });

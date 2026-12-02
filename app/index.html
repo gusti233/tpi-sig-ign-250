@@ -7,7 +7,7 @@
 <title>SIG IGN 250 — Visor Web v3</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%276%27 fill=%27%231f4e9c%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="lib/ol.css">
-<link rel="stylesheet" href="style.css?v=3.5">
+<link rel="stylesheet" href="style.css?v=3.6">
 </head>
 <body>
 <div id="app">
@@ -259,7 +259,7 @@
         <ul id="res-loc"></ul>
       </section>
 
-      <!-- Pestaña 3: Análisis (Obra RN11, Recorrido, Infraestructura, Buffer, Mapa de calor) -->
+      <!-- Pestaña 3: Análisis (Obra RN11, Recorrido, Infraestructura, Buffer, Calor, Sitio óptimo, Riesgo agua) -->
       <section class="tab-pane" data-pane="analisis">
         <div class="sub-tabs sub-tabs-wrap" role="tablist" aria-label="Herramientas de análisis">
           <button type="button" class="sub-tab on" data-sub="sim">Obra RN11</button>
@@ -267,6 +267,8 @@
           <button type="button" class="sub-tab" data-sub="infra">Infraestr.</button>
           <button type="button" class="sub-tab" data-sub="cruce">Buffer</button>
           <button type="button" class="sub-tab" data-sub="heat">Calor</button>
+          <button type="button" class="sub-tab" data-sub="mcda">Sitio óptimo</button>
+          <button type="button" class="sub-tab" data-sub="hidro">Riesgo agua</button>
         </div>
 
         <section id="sim-sec">
@@ -375,6 +377,69 @@
             <button type="button" id="btn-heat-clear">Quitar mapa de calor</button>
           </div>
           <p id="heat-estado" class="hint">Elegí un tema arriba para activar el mapa de calor.</p>
+        </section>
+
+        <!-- Buscador de Sitio Óptimo — Análisis Multicriterio (MCDA) -->
+        <section id="mcda-sec" class="oculto">
+          <h2>Sitio óptimo — Multicriterio (MCDA)</h2>
+          <p class="hint">Combiná accesibilidad vial, cercanía a población y resguardo hídrico en PostGIS para encontrar zonas aptas en Chaco.</p>
+          <div class="sim-grid">
+            <label>Red vial
+              <select id="mcda-red">
+                <option value="1" selected>Corredor RN 11</option>
+                <option value="0">Red vial Chaco</option>
+              </select>
+            </label>
+            <label>Demanda mín.
+              <select id="mcda-minhab">
+                <option value="0">Todas</option>
+                <option value="2000">≥ 2.000 hab.</option>
+                <option value="5000" selected>≥ 5.000 hab.</option>
+                <option value="10000">≥ 10.000 hab.</option>
+                <option value="20000">≥ 20.000 hab.</option>
+              </select>
+            </label>
+          </div>
+          <label class="sim-rad">Máx. distancia a rutas: <strong id="mcda-ruta-val">5 km</strong>
+            <input type="range" id="mcda-ruta" min="1" max="20" step="1" value="5">
+          </label>
+          <label class="sim-rad">Mín. resguardo de agua (exclusión): <strong id="mcda-agua-val">500 m</strong>
+            <input type="range" id="mcda-agua" min="100" max="3000" step="100" value="500">
+          </label>
+          <label class="sim-rad">Máx. distancia a localidades: <strong id="mcda-pob-val">15 km</strong>
+            <input type="range" id="mcda-pob" min="2" max="30" step="1" value="15">
+          </label>
+          <div class="rec-btns">
+            <button type="button" id="btn-mcda-go" class="on">Calcular sitio óptimo</button>
+            <button type="button" id="btn-mcda-clear">Limpiar</button>
+          </div>
+          <div id="mcda-resumen"></div>
+        </section>
+
+        <!-- Semáforo de Exposición Hídrica -->
+        <section id="hidro-sec" class="oculto">
+          <h2>Semáforo de exposición hídrica</h2>
+          <p class="hint">Clasifica en PostGIS la infraestructura del Chaco en riesgo <strong>Alto</strong>, <strong>Medio</strong> o <strong>Bajo</strong> según su distancia real a cursos y espejos de agua.</p>
+          <label class="campo-consulta">Infraestructura a evaluar
+            <select id="hidro-capa">
+              <option value="edif_educacion" selected>Escuelas (Chaco)</option>
+              <option value="localidades">Localidades (Chaco)</option>
+              <option value="puente_red_vial_puntos">Puentes (Chaco)</option>
+              <option value="edificio_de_seguridad_ips">Edificios de seguridad</option>
+              <option value="edificio_de_salud_ips">Edificios de salud</option>
+            </select>
+          </label>
+          <label class="sim-rad">Umbral Riesgo ALTO (rojo): <strong id="hidro-alto-val">300 m</strong>
+            <input type="range" id="hidro-alto" min="100" max="2000" step="50" value="300">
+          </label>
+          <label class="sim-rad">Umbral Riesgo MEDIO (ámbar): <strong id="hidro-medio-val">1.000 m</strong>
+            <input type="range" id="hidro-medio" min="300" max="5000" step="100" value="1000">
+          </label>
+          <div class="rec-btns">
+            <button type="button" id="btn-hidro-go" class="on">Evaluar riesgo</button>
+            <button type="button" id="btn-hidro-clear">Limpiar</button>
+          </div>
+          <div id="hidro-resumen"></div>
         </section>
       </section>
 
@@ -722,7 +787,7 @@
   </form>
 </dialog>
 <script src="lib/ol.js"></script>
-<script src="app.js?v=3.5"></script>
-<script src="v3.js?v=3.5"></script>
+<script src="app.js?v=3.6"></script>
+<script src="v3.js?v=3.6"></script>
 </body>
 </html>

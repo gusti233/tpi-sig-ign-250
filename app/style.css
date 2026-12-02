@@ -317,9 +317,25 @@ h2{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu
 .sub-tabs-4 .sub-tab{font-size:11px;padding:5px 3px}
 .sub-tab.on{background:var(--ac-g);color:#fff}
 
-/* Simulador, Recorrido, Infraestructura, Buffer y Mapa de calor */
-#sim-sec,#rec-sec,#infra-sec,#cruce-sec,#heat-sec{border:1px solid var(--ln);border-radius:11px;padding:11px;background:var(--pan);animation:fadeSlideUp .2s var(--ease)}
-#sim-sec h2,#rec-sec h2,#infra-sec h2,#cruce-sec h2,#heat-sec h2{color:var(--ac);margin-bottom:8px}
+/* Simulador, Recorrido, Infraestructura, Buffer, Calor, MCDA y Riesgo Hídrico */
+#sim-sec,#rec-sec,#infra-sec,#cruce-sec,#heat-sec,#mcda-sec,#hidro-sec{border:1px solid var(--ln);border-radius:11px;padding:11px;background:var(--pan);animation:fadeSlideUp .2s var(--ease)}
+#sim-sec h2,#rec-sec h2,#infra-sec h2,#cruce-sec h2,#heat-sec h2,#mcda-sec h2,#hidro-sec h2{color:var(--ac);margin-bottom:8px}
+#mcda-sec select{display:block;width:100%;margin-top:3px;padding:5px 8px;font:inherit;font-size:12.5px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx)}
+.sem-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.sem-card{
+  flex-direction:column;align-items:flex-start;gap:2px;padding:7px 8px;border-radius:9px;
+  background:var(--bg);border:1.5px solid var(--ln);text-align:left;
+}
+.sem-card span{font-size:10.5px;font-weight:700;letter-spacing:.03em}
+.sem-card strong{font-size:16px;color:var(--tx)}
+.sem-card small{font-size:10.5px;color:var(--mut)}
+.sem-card.alto{border-color:#dc2626}.sem-card.alto span{color:#dc2626}
+.sem-card.medio{border-color:#d97706}.sem-card.medio span{color:#d97706}
+.sem-card.bajo{border-color:#16a34a}.sem-card.bajo span{color:#16a34a}
+.sem-card.inactivo{opacity:.42}
+.mcda-list{list-style:none;margin:8px 0 0;padding:0;max-height:150px;overflow:auto;font-size:12px}
+.mcda-list li{padding:4px 6px;border-bottom:1px solid var(--ln);display:flex;justify-content:space-between;gap:6px;cursor:pointer;border-radius:6px}
+.mcda-list li:hover{background:var(--ac2)}
 .heat-presets{display:flex;flex-direction:column;gap:6px;margin:8px 0}
 .heat-presets button{
   flex-direction:column;align-items:flex-start;gap:1px;padding:8px 10px;text-align:left;

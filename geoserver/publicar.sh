@@ -300,6 +300,54 @@ pub_vista analisis cruce_espacial '
   </metadata>
 </featureType>'
 
+pub_vista analisis sitio_optimo '
+<featureType>
+  <name>sitio_optimo</name>
+  <nativeName>sitio_optimo</nativeName>
+  <title>Buscador de sitio óptimo (Análisis Multicriterio MCDA)</title>
+  <srs>EPSG:4326</srs>
+  <enabled>true</enabled>
+  <metadata>
+    <entry key="JDBC_VIRTUAL_TABLE">
+      <virtualTable>
+        <name>sitio_optimo</name>
+        <sql>select id, tipo, nombre, detalle, area_km2, pct_chaco, candidatas, geom from analisis.fn_sitio_optimo(%ruta_km%, %agua_m%, %pob_km%, %min_hab%, %solo_r11%)</sql>
+        <escapeSql>false</escapeSql>
+        <keyColumn>id</keyColumn>
+        <geometry><name>geom</name><type>Geometry</type><srid>4326</srid></geometry>
+        <parameter><name>ruta_km</name><defaultValue>5</defaultValue><regexpValidator>^[0-9]{1,2}(\.[0-9]+)?$</regexpValidator></parameter>
+        <parameter><name>agua_m</name><defaultValue>500</defaultValue><regexpValidator>^[0-9]{2,5}$</regexpValidator></parameter>
+        <parameter><name>pob_km</name><defaultValue>15</defaultValue><regexpValidator>^[0-9]{1,2}(\.[0-9]+)?$</regexpValidator></parameter>
+        <parameter><name>min_hab</name><defaultValue>5000</defaultValue><regexpValidator>^[0-9]{1,6}$</regexpValidator></parameter>
+        <parameter><name>solo_r11</name><defaultValue>1</defaultValue><regexpValidator>^[01]$</regexpValidator></parameter>
+      </virtualTable>
+    </entry>
+  </metadata>
+</featureType>'
+
+pub_vista analisis exposicion_hidrica '
+<featureType>
+  <name>exposicion_hidrica</name>
+  <nativeName>exposicion_hidrica</nativeName>
+  <title>Semáforo de exposición hídrica (riesgo por proximidad)</title>
+  <srs>EPSG:4326</srs>
+  <enabled>true</enabled>
+  <metadata>
+    <entry key="JDBC_VIRTUAL_TABLE">
+      <virtualTable>
+        <name>exposicion_hidrica</name>
+        <sql>select id, capa, nombre, detalle, riesgo, dist_agua_m, cuerpo_agua, geom from analisis.fn_exposicion_hidrica(&apos;%capa%&apos;, %alto_m%, %medio_m%)</sql>
+        <escapeSql>false</escapeSql>
+        <keyColumn>id</keyColumn>
+        <geometry><name>geom</name><type>Point</type><srid>4326</srid></geometry>
+        <parameter><name>capa</name><defaultValue>edif_educacion</defaultValue><regexpValidator>^[a-z_]{3,40}$</regexpValidator></parameter>
+        <parameter><name>alto_m</name><defaultValue>300</defaultValue><regexpValidator>^[0-9]{2,5}$</regexpValidator></parameter>
+        <parameter><name>medio_m</name><defaultValue>1000</defaultValue><regexpValidator>^[0-9]{2,5}$</regexpValidator></parameter>
+      </virtualTable>
+    </entry>
+  </metadata>
+</featureType>'
+
 # WFS transaccional (insertar features desde la app web)
 curl -s $A $J -X PUT $GS/services/wfs/workspaces/tpi/settings -d '{"wfs":{"serviceLevel":"TRANSACTIONAL","enabled":true}}' -o /dev/null -w "wfs-t: %{http_code}\n"
 

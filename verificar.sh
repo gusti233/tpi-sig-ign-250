@@ -121,6 +121,14 @@ cru_res=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode ve
   --data-urlencode typeNames=tpi:cruce_espacial --data-urlencode outputFormat=application/json \
   --data-urlencode "viewparams=origen:edif_educacion;ref:curso_de_agua_hid;dist_m:500;prov:Chaco;min_hab:0;loc:")
 contiene "WFS cruce_espacial encuentra escuelas <=500m de cursos de agua en Chaco" '"capa":"Edificios de educación"' "$cru_res"
+mcda_res=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode version=2.0.0 --data-urlencode request=GetFeature \
+  --data-urlencode typeNames=tpi:sitio_optimo --data-urlencode outputFormat=application/json \
+  --data-urlencode "viewparams=ruta_km:5;agua_m:500;pob_km:15;min_hab:5000;solo_r11:1")
+contiene "WFS sitio_optimo (MCDA) devuelve Zona optima y candidatas" '"tipo":"Zona"' "$mcda_res"
+hid_res=$(curl -sf -G "$GS/ows" --data-urlencode service=WFS --data-urlencode version=2.0.0 --data-urlencode request=GetFeature \
+  --data-urlencode typeNames=tpi:exposicion_hidrica --data-urlencode outputFormat=application/json \
+  --data-urlencode "viewparams=capa:edif_educacion;alto_m:300;medio_m:1000")
+contiene "WFS exposicion_hidrica clasifica riesgo ALTO/MEDIO/BAJO" '"riesgo":"ALTO"' "$hid_res"
 
 echo "== Visor"
 for f in "" app.js v3.js style.css lib/ol.js; do

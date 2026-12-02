@@ -238,7 +238,7 @@
 
   function setSubAnalisis(sub) {
     document.querySelectorAll('[data-sub]').forEach((b) => b.classList.toggle('on', b.dataset.sub === sub));
-    const secs = { sim: '#sim-sec', rec: '#rec-sec', infra: '#infra-sec', cruce: '#cruce-sec', heat: '#heat-sec' };
+    const secs = { sim: '#sim-sec', rec: '#rec-sec', infra: '#infra-sec', cruce: '#cruce-sec', heat: '#heat-sec', mcda: '#mcda-sec', hidro: '#hidro-sec' };
     Object.entries(secs).forEach(([k, s]) => {
       const el = $(s);
       if (el) el.classList.toggle('oculto', k !== sub);
